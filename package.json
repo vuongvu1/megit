@@ -41,26 +41,26 @@
   },
   "packageManager": "pnpm@11.25.0+sha512.5cde925b4f075f725eb71fbae18a42ffe784524789f19b61c731cb8721ec28aaee160e01a8d5af4fedb2a42cdbf300efe23db356b0d4a17b4d63e11f8ab7c956",
   "dependencies": {
-    "ws": "^8.21.3"
+    "ws": "^8.23.1"
   },
   "optionalDependencies": {
     "node-pty": "^1.1.0"
   },
   "devDependencies": {
-    "@types/node": "^26.5.1",
-    "@types/react": "^19.3.0",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@types/ws": "^8.18.1",
-    "@vitejs/plugin-react": "^6.1.1",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.1",
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
-    "concurrently": "^10.0.6",
-    "diff2html": "^3.4.56",
+    "concurrently": "^10.1.0",
+    "diff2html": "^3.5.0",
     "highlight.js": "^11.12.0",
-    "react": "^19.3.0",
-    "react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
-    "vite": "^8.3.0",
-    "vitest": "^5.0.1"
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
   }
 }
