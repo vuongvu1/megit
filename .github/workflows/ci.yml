@@ -30,7 +30,9 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - run: npx tsc --noEmit
+      # pnpm exec, not npx: npm 11.21 (Node 24.23) npx resolves pnpm's Windows
+      # tsc shim against the cwd — "Cannot find module 'D:\\a\\megit\\typescript\\bin\\tsc'"
+      - run: pnpm exec tsc --noEmit
 
       - run: pnpm test
 

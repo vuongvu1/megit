@@ -187,7 +187,7 @@ In development the server runs its TypeScript directly via Node's native type-st
 
 ```bash
 pnpm test           # vitest — parsers, lane layout, watcher, menus
-npx tsc --noEmit    # typecheck
+pnpm exec tsc --noEmit    # typecheck
 ```
 
 ## License

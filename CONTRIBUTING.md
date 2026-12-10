@@ -15,7 +15,7 @@ With nvm, `nvm use` does not persist across shells — `.nvmrc` pins 24.
 
 ```bash
 pnpm test           # vitest
-npx tsc --noEmit    # typecheck
+pnpm exec tsc --noEmit    # typecheck
 pnpm build          # catches anything the dev server tolerates
 ```
 
