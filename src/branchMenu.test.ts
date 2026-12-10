@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest'
-import { branchMenu, chipRef, type RefChip } from './branchMenu'
+import { branchMenu, chipRef, conflictPrompt, type RefChip } from './branchMenu'
 
 const chip = (over: Partial<RefChip>): RefChip =>
   ({ name: 'feature', local: true, remote: false, tag: false, head: false, ...over })
@@ -76,5 +76,24 @@ describe('branchMenu', () => {
     const items = branchMenu(chip({}), c)
     items.find(i => i.label === 'Delete branch')!.onClick()
     expect(c.run).toHaveBeenCalledWith('delete')
+  })
+})
+
+describe('conflictPrompt', () => {
+  it('names every conflicted file for a merge', () => {
+    const m = conflictPrompt('merge', 'origin/main', ['package.json', 'pnpm-lock.yaml'])
+    expect(m).toMatch(/Merging origin\/main will conflict in 2 files/)
+    expect(m).toContain('  package.json\n  pnpm-lock.yaml')
+  })
+
+  it('hedges a rebase, since it is only estimated from the tips', () => {
+    expect(conflictPrompt('rebase', 'main', ['a.ts'])).toMatch(/likely to conflict in 1 file:/)
+  })
+
+  it('caps a long list', () => {
+    const files = Array.from({ length: 14 }, (_, i) => `f${i}`)
+    const m = conflictPrompt('merge', 'main', files)
+    expect(m).toContain('  f9\n  …and 4 more')
+    expect(m).not.toContain('f10')
   })
 })

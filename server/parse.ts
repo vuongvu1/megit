@@ -202,3 +202,8 @@ export function parseWorktrees(raw: string): WorktreeEntry[] {
   }
   return out
 }
+
+// `git merge-tree --write-tree --name-only --no-messages -z`: the merged tree's oid,
+// then each conflicted path, NUL-terminated. A clean merge is the oid alone.
+export const parseMergeTree = (raw: string): string[] =>
+  [...new Set(raw.split('\0').slice(1).filter(Boolean))]

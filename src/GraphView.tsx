@@ -2,7 +2,7 @@ import { Fragment, memo, useEffect, useMemo, useRef, useState, type CSSPropertie
 import type { Commit, StashEntry, StatusEntry } from '../server/parse.ts'
 import { api, jsonInit } from './api'
 import ContextMenu, { type MenuItem } from './ContextMenu'
-import { branchMenu, chipRef, type RefChip } from './branchMenu'
+import { branchMenu, chipRef, conflictPrompt, type RefChip } from './branchMenu'
 import { commitMenu } from './commitMenu'
 import { layout, stashSlot, activeTrail, type LaneRow, type TrailRow } from './lanes'
 import { rowOrder, sameRow, step } from './rowNav'
@@ -388,6 +388,16 @@ function GraphView({ repo, commits, status, remotes, stashes, githubUrl, selecti
       })
       .catch(err => toastErr(`Checkout failed:\n${(err as Error).message}`)))
   }
+  // preview first: a clean merge proceeds as before, a predicted conflict asks.
+  // A failed or unavailable preview (null) never blocks — the operation reports itself.
+  const mergeOrRebase = async (action: 'merge' | 'rebase', ref: string) => {
+    const { conflicts } = await api<{ conflicts: string[] | null }>(
+      `/api/merge-preview?repo=${encodeURIComponent(repo)}&branch=${encodeURIComponent(ref)}`,
+    ).catch(() => ({ conflicts: null }))
+    // ponytail: native confirm, like checkout's diverged prompt
+    if (conflicts?.length && !confirm(conflictPrompt(action, ref, conflicts))) return
+    branchApi({ action, branch: ref }, action === 'merge' ? 'Merge' : 'Rebase')
+  }
   const commitPost = (body: object) =>
     api(`/api/commit?repo=${encodeURIComponent(repo)}`, jsonInit('POST', body))
   const commitApi = (body: object, label: string) =>
@@ -435,8 +445,8 @@ function GraphView({ repo, commits, status, remotes, stashes, githubUrl, selecti
         case 'checkout': return checkout(chip.name, !chip.local)
         case 'pull': return void branchApi({ action: 'pull' }, 'Pull')
         case 'push': return void branchApi({ action: 'push' }, 'Push')
-        case 'merge': return void branchApi({ action: 'merge', branch: chipRef(chip) }, 'Merge')
-        case 'rebase': return void branchApi({ action: 'rebase', branch: chipRef(chip) }, 'Rebase')
+        case 'merge': return void mergeOrRebase('merge', chipRef(chip))
+        case 'rebase': return void mergeOrRebase('rebase', chipRef(chip))
         case 'upstream': {
           const upstream = prompt(`Track which remote branch?`, `${remotes[0] ?? 'origin'}/${chip.name}`)
           if (upstream) branchApi({ action: 'upstream', branch: chip.name, upstream }, 'Set upstream')
