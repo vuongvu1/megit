@@ -1,8 +1,9 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import type { BranchHeader, Commit, StashEntry } from '../server/parse.ts'
 import { api, jsonInit } from './api'
 import { toolbar, type ToolbarAction } from './toolbar'
 import { toastErr } from './Toast'
+import ContextMenu from './ContextMenu'
 
 // same 16-grid, 1.5-stroke glyphs as the commit panel's icons
 const icon = (d: string) => () => (
@@ -96,6 +97,18 @@ export default function ActionBar({ repo, commits, branch, remotes, stashes, dir
     }
   }
 
+  // the Push caret's menu, anchored under the caret
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null)
+  const forcePush = (mode: 'lease' | 'plain') => {
+    const n = branch.behind
+    const drops = `The remote branch is replaced by your local one — its ${n} commit${n > 1 ? 's' : ''} not in your branch ${n > 1 ? 'are' : 'is'} dropped from it.`
+    const how = mode === 'lease'
+      ? 'Uses --force-with-lease: refused if the remote moved since the last fetch.'
+      : 'Plain --force: anything pushed since your last fetch is dropped too, unseen. Prefer the lease unless it keeps refusing for a reason you understand.'
+    if (!confirm(`Force push ${branch.head} to ${branch.upstream}?\n\n${drops}\n\n${how}`)) return
+    post('branch', { action: 'push', force: mode }, 'Force push')
+  }
+
   const btns = toolbar({
     branch: branch.head,
     remotes,
@@ -111,7 +124,7 @@ export default function ActionBar({ repo, commits, branch, remotes, stashes, dir
     <div className="tb-actions">
       {btns.map(b => {
         const Icon = ICONS[b.action]
-        return (
+        const btn = (
           <button
             key={b.action}
             className="tb-btn"
@@ -124,7 +137,38 @@ export default function ActionBar({ repo, commits, branch, remotes, stashes, dir
             {b.badge !== undefined && <span className="tb-badge">{b.badge}</span>}
           </button>
         )
+        if (!b.force) return btn
+        // diverged: a plain push will be rejected, so force sits one click away —
+        // behind a caret and a confirm, never the main button
+        return (
+          <span key={b.action} className="tb-split">
+            {btn}
+            <button
+              className="tb-btn tb-caret"
+              disabled={busy}
+              title="Branch has diverged from its upstream — more push options"
+              aria-label="More push options"
+              onClick={e => {
+                const r = e.currentTarget.getBoundingClientRect()
+                setMenu({ x: r.left, y: r.bottom + 2 })
+              }}
+            >
+              <svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="M4 6l4 4 4-4" /></svg>
+            </button>
+          </span>
+        )
       })}
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          items={[
+            { label: 'Force push with lease…', tag: 'safe', onClick: () => forcePush('lease') },
+            { label: 'Force push…', danger: true, onClick: () => forcePush('plain') },
+          ]}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   )
 }

@@ -9,11 +9,11 @@ import { splitStatus, type DiffSide } from './wip'
 const STATUS_COLOR: Record<string, string> = { M: '#e5c07b', A: '#98c379', D: '#e06c75', R: '#61afef', '?': '#98c379', U: '#e06c75' }
 const COUNT_LABEL: [string, string, string][] = [['M', 'modified', '#e5c07b'], ['A', 'added', '#98c379'], ['D', 'deleted', '#e06c75'], ['R', 'renamed', '#61afef'], ['U', 'conflicted', '#e06c75']]
 
-// Rewriting a commit a remote already has would need a force push, which megit won't
-// do — so it takes a second, explicit yes. Anything else rethrows to the error line.
+// Rewriting a commit a remote already has needs a force push afterwards — so it
+// takes a second, explicit yes. Anything else rethrows to the error line.
 const confirmRewrite = (err: Error) => {
   if (!/already pushed/.test(err.message)) throw err
-  return confirm(`This commit is ${err.message}.\n\nRewriting it changes its sha, so the remote would need a force push — which megit won't do for you.\n\nRewrite anyway?`)
+  return confirm(`This commit is ${err.message}.\n\nRewriting it changes its sha, so the remote would need a force push (Push ▾ → Force push).\n\nRewrite anyway?`)
 }
 
 const fmtWhen = (unix: number) =>

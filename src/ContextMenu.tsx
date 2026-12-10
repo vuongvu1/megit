@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 
-export type MenuItem = { label: string; danger?: boolean; sep?: boolean; onClick: () => void }
+// `tag` is a short pill after the label (e.g. "safe")
+export type MenuItem = { label: string; danger?: boolean; sep?: boolean; tag?: string; onClick: () => void }
 
 // popover for the top layer only (the menu escapes row overflow and the graph's
 // stacking context), and `manual` rather than `auto`: on macOS `contextmenu` fires
@@ -47,6 +48,7 @@ export default function ContextMenu({ x, y, items, onClose }: {
           onClick={() => { onClose(); it.onClick() }}
         >
           {it.label}
+          {it.tag && <span className="ctx-tag">{it.tag}</span>}
         </button>
       ))}
     </div>

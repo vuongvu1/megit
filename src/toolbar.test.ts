@@ -48,6 +48,14 @@ describe('toolbar', () => {
     expect(btn({ branch: null }, 'push').disabled).toMatch(/detached/)
   })
 
+  it('offers force push only when diverged from an upstream', () => {
+    expect(btn({ ahead: 2, behind: 3 }, 'push').force).toBe(true)
+    expect(btn({ ahead: 2, behind: 0 }, 'push').force).toBeUndefined()
+    expect(btn({ ahead: 0, behind: 3 }, 'push').force).toBeUndefined()
+    expect(btn({ ahead: 2, behind: 3, upstream: null }, 'push').force).toBeUndefined()
+    expect(btn({ ahead: 2, behind: 3, branch: null }, 'push').force).toBeUndefined()
+  })
+
   it('stays live for pull when up to date — a fetch may still find something', () => {
     expect(btn({ ahead: 0, behind: 0 }, 'pull').disabled).toBeUndefined()
   })
