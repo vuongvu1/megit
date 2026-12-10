@@ -3,11 +3,35 @@
 All notable changes to this project are documented here.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
-project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the
-version is below 1.0.0, the config file format (`~/.config/megit/config.json`), the CLI
-surface, and the HTTP API may change in any minor release.
+project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). The public
+surface covered by semver is the CLI (`megit`, `megit start`, `megit stop`, `PORT`) and the
+config file (`~/.config/megit/config.json`). The HTTP API under `/api` is internal to the
+bundled UI and may change in any release.
 
 ## [Unreleased]
+
+## [1.0.0] - 2026-12-10
+
+First stable release: the CLI and config file format are now covered by semver.
+
+### Added
+
+- **Force push.** When your branch has diverged from its upstream, the Push button offers
+  "Force push with lease" (refuses if the remote moved since you last fetched) and a plain
+  "Force push", both behind a confirmation.
+- **Merge conflict preview.** Merging checks for conflicts first and asks before starting a
+  merge that would stop on them.
+- A support link in the Settings dialog footer.
+
+### Fixed
+
+- Checking out a local branch that has diverged from its upstream no longer prompts to reset it.
+- A corrupt `config.json` is moved to `config.json.bak` instead of being silently replaced,
+  and the config is now written atomically.
+
+### Changed
+
+- Branch chip tooltips show just the branch name.
 
 ## [0.15.0] - 2026-11-04
 

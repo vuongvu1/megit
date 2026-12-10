@@ -33,3 +33,29 @@ describe('isPermutation', () => {
     expect(isPermutation(a, b)).toBe(expected)
   })
 })
+
+describe('loadConfig / saveConfig', () => {
+  it('moves a corrupt config aside instead of letting the next save wipe it', async () => {
+    const { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } = await import('node:fs')
+    const { join } = await import('node:path')
+    const { tmpdir } = await import('node:os')
+    const { vi } = await import('vitest')
+    const home = mkdtempSync(join(tmpdir(), 'megit-cfg-'))
+    vi.stubEnv('HOME', home)
+    vi.stubEnv('USERPROFILE', home)
+    vi.resetModules()
+    const { loadConfig, saveConfig } = await import('./config.ts')
+    const dir = join(home, '.config', 'megit')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'config.json'), '{"repos": ["/keep/me"]')
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    expect(loadConfig()).toEqual({ repos: [], activeRepo: null, recent: [] })
+    expect(readFileSync(join(dir, 'config.json.bak'), 'utf8')).toContain('/keep/me')
+
+    saveConfig({ repos: ['/new'], activeRepo: null, recent: [] })
+    expect(loadConfig().repos).toEqual(['/new'])
+    expect(existsSync(join(dir, 'config.json.tmp'))).toBe(false)
+    vi.unstubAllEnvs()
+  })
+})
