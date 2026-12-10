@@ -13,7 +13,9 @@ export type ToolbarCtx = {
 
 // `disabled` carries the reason, which the renderer shows as the button's title.
 // Buttons are never dropped from the list: the bar must not reflow as repo state moves.
-export type ToolbarBtn = { action: ToolbarAction; label: string; badge?: number; disabled?: string }
+// `force` marks a push whose branch has diverged from its upstream: a plain push
+// will be rejected, so the renderer offers force-with-lease beside it.
+export type ToolbarBtn = { action: ToolbarAction; label: string; badge?: number; disabled?: string; force?: boolean }
 
 // Same shape as branchMenu/commitMenu: the rules live here, asserted in tests, so
 // Toolbar.tsx stays a renderer. Every action maps to an endpoint that already exists.
@@ -39,6 +41,9 @@ export function toolbar(ctx: ToolbarCtx): ToolbarBtn[] {
         // no upstream and exactly one remote is the first push: the server's `push -u`
         // sets the upstream. More than one remote and it can't pick.
         ?? (upstream ? (ahead ? undefined : 'nothing to push') : remotes.length === 1 ? undefined : 'no upstream — set one from the branch chip'),
+      // ahead and behind at once = diverged (amend, rebase, reset of pushed commits).
+      // Counts are as fresh as the last fetch; the lease guards whatever they miss.
+      force: !!(branch && upstream && ahead && behind) || undefined,
     },
     { action: 'branch', label: 'Branch', disabled: head ? undefined : 'no commits yet' },
     { action: 'stash', label: 'Stash', disabled: dirty ? undefined : 'nothing to stash' },
@@ -59,7 +64,7 @@ function undoReason(branch: string | null, remotes: string[], head: ToolbarCtx['
   if (head.parents.length > 1) return 'last commit is a merge'
   if (head.parents.length === 0) return 'last commit is the first commit'
   // a remote ref on the tip means it's pushed, and dropping it would need a force
-  // push — which megit never does. Same check as %D chips: "origin/" prefix against
+  // push — too much for a one-click Undo. Same check as %D chips: "origin/" prefix against
   // the real remote names, so a local branch called "origin-fix" isn't mistaken for one.
   if (head.refs.some(r => remotes.some(rm => r.startsWith(rm + '/')))) return 'already pushed'
   return undefined

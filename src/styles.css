@@ -233,6 +233,9 @@ button:hover { background: var(--border); }
 .toolbar .tb-btn { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; background: none; border: none; color: var(--fg-dim); }
 .tb-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--fg); }
 .tb-btn:disabled { opacity: .4; cursor: default; }
+.tb-split { display: inline-flex; align-items: center; }
+.toolbar .tb-split .tb-btn:first-child { padding-right: 4px; }
+.toolbar .tb-caret { padding: 4px 4px; }
 .tb-badge { min-width: 15px; padding: 0 4px; border-radius: 7px; background: var(--bg-selected); color: var(--fg); font-size: 11px; line-height: 15px; text-align: center; }
 .repo-path { min-width: 0; color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .github-link { display: inline-flex; align-items: center; padding: 3px 4px; border-radius: 4px; color: var(--fg-dim); flex-shrink: 0; }
@@ -378,6 +381,7 @@ button:hover { background: var(--border); }
 .ctx-item:hover { background: var(--bg-hover); }
 /* group divider: drawn above the first item of a group, not as its own node */
 .ctx-item.sep { margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--border); border-radius: 0 0 4px 4px; }
+.ctx-tag { margin-left: 8px; padding: 0 5px; border-radius: 3px; background: rgba(152, 195, 121, .18); color: #98c379; font-size: 11px; line-height: 16px; vertical-align: 1px; }
 .ctx-item.danger { color: #e06c75; }
 .ctx-item.danger:hover { background: #e06c75; color: #fff; }
 

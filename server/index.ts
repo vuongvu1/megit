@@ -346,7 +346,7 @@ async function revParse(repo: string, ref: string): Promise<string | null> {
 }
 
 // Remote branches that already contain this sha. Rewriting such a commit leaves the
-// remote needing a force push, which megit never does — so both amend paths ask first.
+// remote needing a force push — so both amend paths ask first.
 async function pushedTo(repo: string, sha: string): Promise<string[]> {
   return (await git(repo, ['branch', '-r', '--contains', sha]))
     .split('\n').map(s => s.trim())
@@ -590,9 +590,15 @@ app.post('/api/branch', repoGuard, async (req, res) => {
         if (!current) throw httpError(409, 'detached HEAD — nothing to push')
         const upstream = (await git(repo, ['rev-parse', '--abbrev-ref', `${current}@{upstream}`], [0, 128])).trim()
         const remotes = (await git(repo, ['remote'])).split('\n').filter(Boolean)
-        // never --force. A first push with one remote sets the upstream, which is
-        // what the missing-upstream error would have told the user to do by hand
-        const args = upstream || remotes.length !== 1 ? ['push'] : ['push', '-u', remotes[0], current]
+        // A first push with one remote sets the upstream, which is what the
+        // missing-upstream error would have told the user to do by hand. Force only
+        // goes onto an existing upstream. 'lease' refuses when the remote moved past
+        // the last fetch, so it can't drop commits unseen; 'plain' drops them anyway.
+        const force = req.body.force
+        if (force !== undefined && force !== 'lease' && force !== 'plain') throw httpError(400, 'force must be lease or plain')
+        if (force && !upstream) throw httpError(409, 'no upstream — nothing to force')
+        const args = force ? ['push', force === 'lease' ? '--force-with-lease' : '--force']
+          : upstream || remotes.length !== 1 ? ['push'] : ['push', '-u', remotes[0], current]
         await git(repo, args, [0], NET_TIMEOUT)
         break
       }
