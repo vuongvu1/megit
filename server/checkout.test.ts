@@ -28,11 +28,17 @@ describe('checkoutPlan', () => {
     expect(checkoutPlan(0, 3, false, true)).toBe('fast-forward')
   })
 
-  it('asks before touching a genuinely diverged branch', () => {
-    expect(checkoutPlan(2, 5, false)).toBe('ask')
+  it('checks out a diverged branch from its local chip as it is', () => {
+    // diverged after an amend/rebase is local work awaiting a force push, not a mistake
+    expect(checkoutPlan(2, 5, false)).toBe('plain')
+    expect(checkoutPlan(2, 5, true)).toBe('plain')
   })
 
-  it('resets a diverged branch once the user confirmed', () => {
-    expect(checkoutPlan(2, 5, true)).toBe('reset')
+  it('asks before resetting a diverged branch clicked from its remote chip', () => {
+    expect(checkoutPlan(2, 5, false, true)).toBe('ask')
+  })
+
+  it('resets a diverged branch from its remote chip once the user confirmed', () => {
+    expect(checkoutPlan(2, 5, true, true)).toBe('reset')
   })
 })
