@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mergeMatches, parseBranchHeader, parseLog, parseMatches, parseMeta, parseNameStatus, parseStatus, parseWorktrees, stashIndex } from './parse.ts'
+import { mergeMatches, parseMergeTree, parseBranchHeader, parseLog, parseMatches, parseMeta, parseNameStatus, parseStatus, parseWorktrees, stashIndex } from './parse.ts'
 
 const F = '\x1f'
 const R = '\x1e'
@@ -220,5 +220,16 @@ describe('parseWorktrees', () => {
 
   it('empty input is empty', () => {
     expect(parseWorktrees('')).toEqual([])
+  })
+})
+
+describe('parseMergeTree', () => {
+  it('reads a clean merge as no conflicts', () => {
+    expect(parseMergeTree('e285ed1b126e475328064189f2e497d96cabe169\0')).toEqual([])
+  })
+
+  it('lists conflicted paths after the tree oid, including odd names', () => {
+    expect(parseMergeTree('3ceb241f\0package.json\0dir/a b\nc.ts\0package.json\0'))
+      .toEqual(['package.json', 'dir/a b\nc.ts'])
   })
 })

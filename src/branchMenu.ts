@@ -66,3 +66,15 @@ export function branchMenu(chip: RefChip, { current, hasRemote, canLink, run }: 
   if (canLink) add('Copy GitHub link', 'copyLink')
   return items
 }
+
+// The confirm shown when /api/merge-preview predicts conflicts. A rebase is only
+// estimated from the two tips' merge, so it says "likely" and why.
+export function conflictPrompt(action: 'merge' | 'rebase', ref: string, files: string[]): string {
+  const CAP = 10
+  const list = files.slice(0, CAP).map(f => `  ${f}`).join('\n')
+    + (files.length > CAP ? `\n  …and ${files.length - CAP} more` : '')
+  const n = `${files.length} file${files.length > 1 ? 's' : ''}`
+  return action === 'merge'
+    ? `Merging ${ref} will conflict in ${n}:\n${list}\n\nGit stops at the conflict — resolve and commit, or abort.\n\nMerge anyway?`
+    : `Rebasing onto ${ref} is likely to conflict in ${n}:\n${list}\n\n(Predicted from merging the two tips — a rebase replays commit by commit, so it may stop elsewhere.)\n\nRebase anyway?`
+}

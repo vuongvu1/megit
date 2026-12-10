@@ -6,7 +6,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { loadConfig, saveConfig, isPermutation, touchRecent, type Config } from './config.ts'
 import { resolveAvatar, parseGithubRemote } from './avatars.ts'
-import { mergeMatches, parseBranchHeader, parseLog, parseMatches, parseMeta, parseNameStatus, parseStatus, stashIndex, LOG_FORMAT, META_FORMAT } from './parse.ts'
+import { mergeMatches, parseBranchHeader, parseMergeTree, parseLog, parseMatches, parseMeta, parseNameStatus, parseStatus, stashIndex, LOG_FORMAT, META_FORMAT } from './parse.ts'
 import { pickOperation, STATE_FILES, type OpKind } from './operation.ts'
 import { checkoutPlan } from './checkout.ts'
 import { heldBy, isLinkedWorktree, listWorktrees, watchRepo, worktreesWithCounts } from './worktrees.ts'
@@ -810,6 +810,30 @@ async function firstParent(repo: string, hash: string): Promise<string | null> {
   const out = await git(repo, ['rev-list', '--parents', '-n1', hash])
   return out.trim().split(' ')[1] ?? null
 }
+
+// What merging `branch` into HEAD would conflict on, before anything is touched:
+// merge-tree computes the merge in the object store only — worktree and index stay
+// as they are (it leaves a few unreferenced objects behind for gc to collect).
+// Merge and rebase both ask this first. For a rebase it's an estimate: replaying
+// commit by commit can stop on files the two tips' merge resolves cleanly.
+app.get('/api/merge-preview', repoGuard, async (req, res) => {
+  const repo = String(req.query.repo)
+  try {
+    const branch = mustExist(await knownRefs(repo, 'refs/heads', 'refs/remotes'), req.query.branch, 'branch')
+    // exit 1 = conflicts, which is an answer, not a failure
+    const out = await git(repo, ['merge-tree', '--write-tree', '--name-only', '--no-messages', '-z', 'HEAD', branch], [0, 1])
+    res.json({ conflicts: parseMergeTree(out) })
+  } catch (e) {
+    const status = (e as { status?: number }).status
+    if (status) {
+      res.status(status).json({ error: (e as Error).message })
+      return
+    }
+    // git < 2.38 (no --write-tree), unrelated histories, empty repo: no prediction.
+    // The merge itself still runs and reports whatever git says.
+    res.json({ conflicts: null })
+  }
+})
 
 app.get('/api/commit', repoGuard, async (req, res) => {
   const repo = String(req.query.repo)
