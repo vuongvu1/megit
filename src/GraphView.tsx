@@ -215,7 +215,7 @@ function CommitRow({ repo, c, row, width, remotes, selected, onSelect, dashes, t
             key={chip.name}
             className={`ref-chip${chip.head ? ' head' : ''}`}
             style={{ borderColor: color(row.lane), '--n-icons': nIcons } as CSSProperties}
-            title={canCheckout ? `${chip.name} — double-click to checkout, right-click for actions` : `${chip.name} — right-click for actions`}
+            title={chip.name}
             onDoubleClick={canCheckout ? () => onCheckout(chip.name, !chip.local) : undefined}
             // a chip's menu replaces the row's — without this the row handler
             // fires next and overwrites it with the commit menu

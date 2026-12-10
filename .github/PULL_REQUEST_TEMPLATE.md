@@ -4,7 +4,7 @@
 
 ## Checks
 
-- [ ] `pnpm test` and `npx tsc --noEmit` pass
+- [ ] `pnpm test` and `pnpm exec tsc --noEmit` pass
 - [ ] `CHANGELOG.md` updated under `## [Unreleased]` (skip for internal-only changes)
 - [ ] Graph behaviour changes start in `lanes.ts` + its tests, not `GraphView.tsx`
 

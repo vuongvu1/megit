@@ -32,7 +32,7 @@ Package manager is pnpm.
 pnpm dev                    # API on :4500 + Vite dev server on :4000 (proxies /api)
 pnpm test                   # vitest — pure modules, parsers, watcher
 pnpm test -- lanes          # single test file by name filter
-npx tsc --noEmit            # typecheck
+pnpm exec tsc --noEmit      # typecheck (not npx — see ci.yml)
 pnpm build                  # vite → dist/
 pnpm build:server           # tsc → dist-server/ (publishing only)
 pnpm build && pnpm start    # production: server serves dist/ + API on :4500
