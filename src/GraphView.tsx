@@ -12,10 +12,10 @@ import { useAvatar, initials } from './avatar'
 import { tilde } from './paths'
 
 const ROW = 28
-const COL = 18
+export const COL = 18
 const AV_R = 10
 const COLORS = ['#61afef', '#98c379', '#e06c75', '#c678dd', '#e5c07b', '#56b6c2', '#d19a66', '#f47067']
-const color = (l: number) => COLORS[l % COLORS.length]
+export const color = (l: number) => COLORS[l % COLORS.length]
 
 // %D entries: "HEAD -> main", "main", "origin/main", "tag: v1.0", "HEAD" (detached).
 // Local + remote refs with the same branch name merge into one chip with both icons.
@@ -57,7 +57,7 @@ function parseRefs(refs: string[], remotes: string[]): RefChip[] {
   return [...chips.values()].sort((a, b) => Number(a.tag) - Number(b.tag))
 }
 
-const LocalIcon = () => (
+export const LocalIcon = () => (
   <svg className="ref-icon" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.5">
     <rect x="1.5" y="2.5" width="13" height="9" rx="1" />
     <path d="M5 14.5h6" />
@@ -72,14 +72,14 @@ export const GithubIcon = ({ size, className }: { size: number; className?: stri
   </svg>
 )
 
-const TagIcon = () => (
+export const TagIcon = () => (
   <svg className="ref-icon" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="1.5">
     <path d="M2 2h5.2L14 8.8 8.8 14 2 7.2z" />
     <circle cx="5.5" cy="5.5" r="1" fill="currentColor" stroke="none" />
   </svg>
 )
 
-const CheckIcon = () => (
+export const CheckIcon = () => (
   <svg className="ref-icon" viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2">
     <path d="M3 8.5l3.5 3.5L13 5" />
   </svg>
@@ -100,7 +100,7 @@ const inert = (e: ReactMouseEvent) => {
 const emph = (mode: boolean, on: boolean) =>
   mode ? (on ? { strokeWidth: 3 } : { strokeWidth: 2, strokeOpacity: 0.4 }) : { strokeWidth: 2 }
 
-function GraphCell({ row, width, avatarUrl, label, clipId, dashes, trail, tooltip }: {
+export function GraphCell({ row, width, avatarUrl, label, clipId, dashes, trail, tooltip }: {
   row: LaneRow
   width: number
   avatarUrl: string | null

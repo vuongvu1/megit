@@ -64,6 +64,17 @@ export function isLightAt(now: Date, from: string, to: string): boolean {
   return from < to ? t >= from && t < to : t >= from || t < to
 }
 
+// The light hours as [start, end] percentages of a day, for the bar in Settings.
+export function lightSpans(from: string, to: string): [number, number][] {
+  const pct = (t: string) => {
+    const [h, m] = t.split(':').map(Number)
+    return (h * 60 + m) / 14.4
+  }
+  const a = pct(from), b = pct(to)
+  const spans: [number, number][] = a < b ? [[a, b]] : a === b ? [[0, 100]] : [[0, b], [a, 100]]
+  return spans.filter(([s, e]) => e > s)
+}
+
 // Null when there is nothing to wait for. Boundaries come from the local calendar
 // rather than now + 24h, which lands an hour off across a daylight-saving change.
 export function nextSwitch(now: Date, from: string, to: string): Date | null {
