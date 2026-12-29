@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { DEFAULTS, PAGE_SIZES, ZOOM_PRESETS, clampZoom, nearestPreset, parse, fontStack, isLightAt, nextSwitch } from './settings'
+import { DEFAULTS, PAGE_SIZES, ZOOM_PRESETS, clampZoom, nearestPreset, parse, fontStack, isLightAt, lightSpans, nextSwitch } from './settings'
 
 describe('clampZoom', () => {
   it('holds the range and snaps to 0.1 steps', () => {
@@ -148,5 +148,20 @@ describe('parse: theme', () => {
   })
   it('keeps a migrated light theme when older settings lack the field', () => {
     expect(parse('{"zoom":1.2}', { ...DEFAULTS, theme: 'light' }).theme).toBe('light')
+  })
+})
+
+describe('lightSpans', () => {
+  it('is one stretch of the day, in percent', () => {
+    expect(lightSpans('06:00', '18:00')).toEqual([[25, 75]])
+  })
+  it('splits in two when the hours cross midnight', () => {
+    expect(lightSpans('18:00', '06:00')).toEqual([[0, 25], [75, 100]])
+  })
+  it('has no empty stretch when light ends at midnight', () => {
+    expect(lightSpans('18:00', '00:00')).toEqual([[75, 100]])
+  })
+  it('covers the whole day for equal times', () => {
+    expect(lightSpans('08:00', '08:00')).toEqual([[0, 100]])
   })
 })
