@@ -12,6 +12,8 @@ src/                             server/
   lanes.ts     ← the graph         term.ts    PTY over WebSocket
   search.ts    client-first find   config.ts  ~/.config/megit/config.json
   DiffView.tsx diff2html + hljs    avatars.ts GitHub avatar lookup
+                                   http.ts    routing, bodies, static files
+                                   worktrees.ts worktree list + watch set
 ```
 
 There is no ORM, no state library, and no shared model layer. The server produces plain JSON; the client owns all presentation.
@@ -60,4 +62,4 @@ It has no DOM dependency and is unit-tested in isolation. **`GraphView.tsx` is a
 
 ## The pure modules
 
-`lanes.ts`, `search.ts`, `rowNav.ts`, `branchMenu.ts`, `commitMenu.ts`, `parse.ts`, `settings.ts`, `shortcuts.ts`, and the `watch.ts` debouncer are all testable without a DOM or a real repository, and carry most of the test suite. Logic that can live in one of them should.
+Client: `lanes.ts`, `search.ts`, `rowNav.ts`, `branchMenu.ts`, `commitMenu.ts`, `settings.ts`, `shortcuts.ts`, `toolbar.ts`, `conflict.ts`, `diffExpand.ts`, `diffMode.ts`, `paths.ts`, `tree.ts`, `wip.ts`. Server: `parse.ts`, `checkout.ts`, `operation.ts`, and the `watch.ts` debouncer. All are all testable without a DOM or a real repository, and carry most of the test suite. Logic that can live in one of them should.
