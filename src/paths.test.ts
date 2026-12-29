@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { base, tilde } from './paths'
+import { base, splitName, tilde } from './paths'
 
 describe('base', () => {
   it('takes the last segment, trailing slash or not', () => {
@@ -31,5 +31,18 @@ describe('tilde', () => {
   it('leaves a path outside home, and copes with no home reported', () => {
     expect(tilde('/opt/src/megit', '/Users/me')).toBe('/opt/src/megit')
     expect(tilde('/Users/me/code', '')).toBe('/Users/me/code')
+  })
+})
+
+describe('splitName', () => {
+  it('keeps the last 6 characters as the tail', () => {
+    expect(splitName('react-leasing-calculator-front')).toEqual(['react-leasing-calculator', '-front'])
+  })
+  it('leaves names of 8 characters or fewer whole', () => {
+    expect(splitName('pedal-ui')).toEqual(['', 'pedal-ui'])
+    expect(splitName('pedal-uis')).toEqual(['ped', 'al-uis'])
+  })
+  it('does not cut an emoji in half', () => {
+    expect(splitName('project-🚲12345')).toEqual(['project-', '🚲12345'])
   })
 })

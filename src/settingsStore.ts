@@ -3,10 +3,14 @@ import { clampZoom, DEFAULTS, fontStack, parse, type Settings } from './settings
 
 const KEY = 'megit-settings'
 
-// DiffView persisted its split preference under its own key long before this
-// dialog existed. Seeding the default from it means an upgrading user keeps the
-// choice they already made; once anything is written to KEY, this stops mattering.
-const seeded: Settings = { ...DEFAULTS, diffSplit: localStorage.getItem('megit-diff-split') === '1' }
+// The diff split and the theme each had their own key before they moved here.
+// Seeding the defaults from those means an upgrading user keeps the choices they
+// already made; once a field is written to KEY, its old key stops mattering.
+const seeded: Settings = {
+  ...DEFAULTS,
+  diffSplit: localStorage.getItem('megit-diff-split') === '1',
+  theme: localStorage.getItem('megit-theme') === 'light' ? 'light' : 'dark',
+}
 
 let settings = parse(localStorage.getItem(KEY), seeded)
 const listeners = new Set<() => void>()
