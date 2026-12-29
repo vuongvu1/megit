@@ -130,6 +130,22 @@ export function parseBranchHeader(raw: string): BranchHeader {
   }
 }
 
+// Ahead/behind of every local branch against its upstream, for the branch chips.
+// `git for-each-ref refs/heads --format=%(refname:short)%1f%(upstream:track,nobracket)`:
+// track reads "ahead 2", "behind 1", "ahead 2, behind 1", "gone", or nothing when the
+// branch has no upstream or is level with it. Only branches with a count are kept.
+export type Tracking = Record<string, [ahead: number, behind: number]>
+export function parseTracking(raw: string): Tracking {
+  const out: Tracking = {}
+  for (const line of raw.split('\n')) {
+    const [name, track] = line.split('\x1f')
+    const ahead = Number(track?.match(/ahead (\d+)/)?.[1] ?? 0)
+    const behind = Number(track?.match(/behind (\d+)/)?.[1] ?? 0)
+    if (name && (ahead || behind)) out[name] = [ahead, behind]
+  }
+  return out
+}
+
 export function parseStatus(raw: string): StatusEntry[] {
   const recs = records(raw)
   const out: StatusEntry[] = []

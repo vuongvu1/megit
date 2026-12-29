@@ -1,5 +1,5 @@
 import { Fragment, memo, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react'
-import type { Commit, StashEntry, StatusEntry } from '../server/parse.ts'
+import type { Commit, StashEntry, StatusEntry, Tracking } from '../server/parse.ts'
 import { api, jsonInit } from './api'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { branchMenu, chipRef, conflictPrompt, type RefChip } from './branchMenu'
@@ -173,15 +173,18 @@ const fmtDate = (unix: number) => {
     if (secs < 86400) return `${Math.floor(secs / 3600)}h ago`
     return `${Math.floor(secs / 86400)}d ago`
   }
-  return new Date(unix * 1000).toLocaleDateString(undefined, { year: '2-digit', month: 'short', day: 'numeric' })
+  const d = new Date(unix * 1000)
+  // the year only when it isn't this one: "Dec 10" vs "Nov 4, 2025"
+  return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })
 }
 
-function CommitRow({ repo, c, row, width, remotes, selected, onSelect, dashes, trail, onCheckout, onChipMenu, onRowMenu, held, home, onOpen }: {
+function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect, dashes, trail, onCheckout, onChipMenu, onRowMenu, held, home, onOpen }: {
   repo: string
   c: Commit
   row: LaneRow
   width: number
   remotes: string[]
+  tracking: Tracking
   selected: boolean
   onSelect: () => void
   dashes: Dash[]
@@ -198,7 +201,7 @@ function CommitRow({ repo, c, row, width, remotes, selected, onSelect, dashes, t
   const chips = useMemo(() => parseRefs(c.refs, remotes), [c.refs, remotes])
   const isHead = chips.some(ch => ch.head)
   return (
-    <div className={`row${selected ? ' selected' : ''}`} aria-current={selected || undefined} onClick={onSelect} onContextMenu={e => onRowMenu(e, c.hash)}>
+    <div className={`row${isMerge ? ' merge' : ''}${selected ? ' selected' : ''}`} aria-current={selected || undefined} onClick={onSelect} onContextMenu={e => onRowMenu(e, c.hash)}>
       <span className="refs" onClick={e => e.stopPropagation()} onContextMenu={inert}>
         {/* group wrapper so the chips split the cramped width between themselves —
             without it .ref-line competes for the same free space */}
@@ -209,7 +212,8 @@ function CommitRow({ repo, c, row, width, remotes, selected, onSelect, dashes, t
           // number of pixels (see .ref-chip); icons are unshrinkable, so a chip
           // that carries three of them would otherwise lose its whole name first
           const wt = chip.local && !chip.tag ? held.get(chip.name) : undefined
-          const nIcons = (chip.head ? 1 : 0) + (chip.tag ? 1 : 0) + (chip.local && !chip.tag ? 1 : 0) + (chip.remote ? 1 : 0) + (wt ? 1 : 0)
+          const [ahead, behind] = (chip.local && !chip.tag && tracking[chip.name]) || [0, 0]
+          const nIcons = (chip.head ? 1 : 0) + (chip.tag ? 1 : 0) + (chip.local && !chip.tag ? 1 : 0) + (chip.remote ? 1 : 0) + (wt ? 1 : 0) + (ahead ? 1 : 0) + (behind ? 1 : 0)
           return (
           <span
             key={chip.name}
@@ -223,6 +227,9 @@ function CommitRow({ repo, c, row, width, remotes, selected, onSelect, dashes, t
           >
             {chip.head && <CheckIcon />}
             <span className="ref-name">{chip.name}</span>
+            {/* counts as of the last fetch, like the toolbar's Push/Pull badges */}
+            {ahead > 0 && <span className="ref-ahead" title={`${ahead} commit${ahead > 1 ? 's' : ''} to push`}>↑{ahead}</span>}
+            {behind > 0 && <span className="ref-behind" title={`${behind} commit${behind > 1 ? 's' : ''} to pull`}>↓{behind}</span>}
             {chip.tag && <TagIcon />}
             {chip.local && !chip.tag && <LocalIcon />}
             {chip.remote && <GithubIcon size={11} className="ref-icon" />}
@@ -310,11 +317,13 @@ function StashRow({ s, lane, passRow, width, dashes, trailLane, selected, onSele
   )
 }
 
-function GraphView({ repo, commits, status, remotes, stashes, githubUrl, selection, onSelect, onLoadMore, hasMore, onBusy, held, home, onOpen }: {
+function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes, githubUrl, selection, onSelect, onLoadMore, hasMore, onBusy, held, home, onOpen }: {
   repo: string
   commits: Commit[]
   status: StatusEntry[]
   remotes: string[]
+  tracking: Tracking
+  onLanes: (n: number) => void // lane count of the loaded rows, to size the column
   stashes: StashEntry[]
   githubUrl: string | null
   selection: Selection
@@ -514,6 +523,7 @@ function GraphView({ repo, commits, status, remotes, stashes, githubUrl, selecti
     return { byRow, lanes }
   }, [commits, rows, stashes, maxLanes, showWip, headIdx, wipLane])
   const width = Math.max(placements.lanes, 1) * COL
+  useEffect(() => onLanes(Math.max(placements.lanes, 1)), [placements.lanes, onLanes])
 
   // Keyboard navigation. The listener is on the window, like RepoView's `r` and ⌘J,
   // so the arrows work without clicking into the list first — but only while the
@@ -604,6 +614,7 @@ function GraphView({ repo, commits, status, remotes, stashes, githubUrl, selecti
               row={rows[i]}
               width={width}
               remotes={remotes}
+              tracking={tracking}
               selected={selection?.kind === 'commit' && selection.hash === c.hash}
               onSelect={() => onSelect(selection?.kind === 'commit' && selection.hash === c.hash ? null : { kind: 'commit', hash: c.hash })}
               dashes={dashesFor(i)}

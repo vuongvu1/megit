@@ -1,7 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
-import type { BranchHeader, Commit, StashEntry, StatusEntry } from '../server/parse.ts'
+import type { BranchHeader, Commit, StashEntry, StatusEntry, Tracking } from '../server/parse.ts'
 import { api, jsonInit } from './api'
-import GraphView, { GithubIcon } from './GraphView'
+import GraphView, { COL, GithubIcon } from './GraphView'
 import type { DiffSide } from './wip'
 import CommitPanel from './CommitPanel'
 import ThemeSwitch from './ThemeSwitch'
@@ -48,8 +48,8 @@ const headFp = (commits: Commit[], stashes: StashEntry[], page: number) =>
 // the toolbar's ahead/behind badges stale if it doesn't reach setState
 // ...and so does the operation kind: an operation that ends without changing the
 // file list would otherwise never reach setState, leaving the banner up
-const statusFp = (files: StatusEntry[], b: BranchHeader, op: Operation | null) =>
-  `${b.head}\x1f${b.upstream}\x1f${b.ahead}\x1f${b.behind}\x1f${op?.kind ?? ''}\n`
+const statusFp = (files: StatusEntry[], b: BranchHeader, op: Operation | null, t: Tracking) =>
+  `${b.head}\x1f${b.upstream}\x1f${b.ahead}\x1f${b.behind}\x1f${op?.kind ?? ''}\x1f${JSON.stringify(t)}\n`
   + files.map(f => `${f.x ?? ''}${f.y ?? ''}${f.status}${f.path}`).join('\n')
 
 const NO_BRANCH: BranchHeader = { head: null, upstream: null, ahead: 0, behind: 0 }
@@ -64,6 +64,7 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
   const [stashes, setStashes] = useState<StashEntry[]>([])
   const [status, setStatus] = useState<StatusEntry[]>([])
   const [branch, setBranch] = useState<BranchHeader>(NO_BRANCH)
+  const [tracking, setTracking] = useState<Tracking>({})
   const [operation, setOperation] = useState<Operation | null>(null)
   const [selection, setSelection] = useState<Selection>(null)
   // side is set only from the WIP panel's two sections — it picks which diff to show
@@ -79,8 +80,14 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
     setTermOpen(o => { termOpenByRepo.set(repo, !o); return !o })
   }, [repo, hasTerminal])
   const [graphPct, setGraphPct] = useState(() => Number(localStorage.getItem('megit-split')) || 55)
-  const [refsW, setRefsW] = useState(() => Number(localStorage.getItem('megit-refs-w')) || 120)
-  const [graphColW, setGraphColW] = useState(() => Number(localStorage.getItem('megit-graph-col')) || 90)
+  // 260px fits a ~28-char branch name plus its icons at 14px; longer ones ellipsize.
+  // Only a splitter drag stores a value, so this default reaches anyone who never dragged.
+  const [refsW, setRefsW] = useState(() => Number(localStorage.getItem('megit-refs-w')) || 260)
+  // the graph column fits its lanes (GraphView reports them); the splitter sets the cap.
+  // New key: the old 'megit-graph-col' was a fixed width, too narrow to serve as a cap.
+  const [graphColMax, setGraphColMax] = useState(() => Number(localStorage.getItem('megit-graph-col-max')) || 240)
+  const [lanes, setLanes] = useState(1)
+  const graphColW = Math.min(graphColMax, Math.max(24, lanes * COL + 8)) // + .graph-col padding
   // 0 = closed; every ⌘F bumps it, which re-focuses and selects the input. One number
   // instead of an `open` boolean plus a separate focus nonce.
   const [searchSeq, setSearchSeq] = useState(0)
@@ -158,7 +165,7 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
     const limit = probe ? page.current : Math.max(loaded.current, page.current)
     return Promise.all([
       api<{ commits: Commit[]; hasMore: boolean; remotes: string[]; stashes: StashEntry[]; githubUrl: string | null }>(`/api/graph?${q}&limit=${limit}`),
-      api<{ files: StatusEntry[]; branch: BranchHeader; operation: Operation | null }>(`/api/status?${q}`),
+      api<{ files: StatusEntry[]; branch: BranchHeader; operation: Operation | null; tracking: Tracking }>(`/api/status?${q}`),
     ]).then(([gRes, s]) => {
       if (g !== gen.current) return // superseded by a newer request — latest wins
       inflight.current = false // spin stops at next iteration boundary, never mid-turn
@@ -186,11 +193,13 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
         }
       }
       const sb = s.branch ?? NO_BRANCH
-      const sf = statusFp(s.files, sb, s.operation ?? null)
+      const st = s.tracking ?? {}
+      const sf = statusFp(s.files, sb, s.operation ?? null, st)
       if (fps.current.status !== sf) {
         fps.current.status = sf
         setStatus(s.files)
         setBranch(sb)
+        setTracking(st)
         setOperation(s.operation ?? null)
       }
       // bump unconditionally: an unchanged status fingerprint doesn't mean the WIP
@@ -339,8 +348,8 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
     const r = e.currentTarget.parentElement!.getBoundingClientRect()
     const w = Math.min(500, Math.max(24, e.clientX - r.left - refsW - 20))
-    setGraphColW(w)
-    localStorage.setItem('megit-graph-col', String(w))
+    setGraphColMax(w)
+    localStorage.setItem('megit-graph-col-max', String(w))
   }
 
   const loadMore = useCallback(() => {
@@ -433,7 +442,7 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
 
   return (
     <div className="repoview">
-      {/* three zones: repo identity left, repo actions centred, app controls right */}
+      {/* two zones: repo identity and its git actions left, app controls right */}
       <div className="toolbar">
         <div className="tb-left">
           <span className="repo-path" title={repo}>{tilde(repo, home)}</span>
@@ -460,9 +469,11 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
               <path d="M8 16H3v5" />
             </svg>
           </button>
+          <ActionBar repo={repo} commits={commits} branch={branch} remotes={remotes} stashes={stashes} dirty={status.length > 0} busy={busy} onBusy={spinWhile} />
         </div>
-        <ActionBar repo={repo} commits={commits} branch={branch} remotes={remotes} stashes={stashes} dirty={status.length > 0} busy={busy} onBusy={spinWhile} />
         <div className="tb-right">
+          {/* theme (and its schedule note) before the terminal, as in the design */}
+          <ThemeSwitch />
           {hasTerminal && (
             <button
               className={`term-btn${termOpen ? ' active' : ''}`}
@@ -476,7 +487,6 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
               </svg>
             </button>
           )}
-          <ThemeSwitch />
         </div>
       </div>
       {operation && (
@@ -487,7 +497,7 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
       <WorktreeStrip repo={repo} worktrees={worktrees} home={home} onOpen={onOpen} onBusy={spinWhile} onRemoved={loadWorktrees} />
       <div className="panes" style={{ '--graph-w': selection ? `${graphPct}%` : '100%' } as CSSProperties}>
         <div className={busy ? 'graph-pane busy' : 'graph-pane'} style={{ '--refs-w': `${refsW}px`, '--graph-col-w': `${graphColW}px` } as CSSProperties}>
-          <GraphView repo={repo} commits={commits} status={status} remotes={remotes} stashes={stashes} githubUrl={githubUrl} selection={selection} onSelect={setSelection} onLoadMore={loadMore} hasMore={hasMore} onBusy={spinWhile} held={held} home={home} onOpen={openWt} />
+          <GraphView repo={repo} commits={commits} status={status} remotes={remotes} tracking={tracking} onLanes={setLanes} stashes={stashes} githubUrl={githubUrl} selection={selection} onSelect={setSelection} onLoadMore={loadMore} hasMore={hasMore} onBusy={spinWhile} held={held} home={home} onOpen={openWt} />
           {searchSeq > 0 && (
             <SearchBar
               seq={searchSeq}

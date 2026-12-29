@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import darkHl from 'highlight.js/styles/github-dark.css?raw'
 import lightHl from 'highlight.js/styles/github.css?raw'
-import { isLightAt, nextSwitch } from './settings'
+import { nextSwitch, themeAt, toggleOverride, type ThemeOverride } from './settings'
 import { getSettings, setSetting, subscribe } from './settingsStore'
 import { toastInfo } from './Toast'
 
@@ -9,13 +9,11 @@ export type Theme = 'dark' | 'light'
 
 const systemLight = window.matchMedia('(prefers-color-scheme: light)')
 
+// Schedule mode's temporary flip from the theme button — see ThemeOverride.
+let override: ThemeOverride | null = null
+
 // The mode is a setting; what it means right now is worked out here.
-const resolve = (): Theme => {
-  const { theme: mode, lightFrom, lightTo } = getSettings()
-  if (mode === 'system') return systemLight.matches ? 'light' : 'dark'
-  if (mode === 'schedule') return isLightAt(new Date(), lightFrom, lightTo) ? 'light' : 'dark'
-  return mode
-}
+const resolve = (): Theme => themeAt(new Date(), getSettings(), systemLight.matches, override)
 
 let theme = resolve()
 const listeners = new Set<() => void>()
@@ -37,8 +35,11 @@ const refresh = () => {
   const { theme: mode, lightFrom, lightTo } = getSettings()
   const next = mode === 'schedule' ? nextSwitch(new Date(), lightFrom, lightTo) : null
   if (next) timer = setTimeout(refresh, next.getTime() - Date.now())
+  // expired, or the mode left Schedule: drop it so it can't come back later
+  const was = override
+  if (override && (mode !== 'schedule' || Date.now() >= override.until)) override = null
   const now = resolve()
-  if (now === theme) return
+  if (now === theme && override === was) return
   theme = now
   apply()
   listeners.forEach(l => l())
@@ -52,10 +53,19 @@ document.addEventListener('visibilitychange', refresh)
 
 export const getTheme = () => theme
 
+export const getOverride = () => override
+
+// Schedule: a flip that lasts until the next scheduled switch (a second press
+// cancels it). Any other mode: a plain light/dark switch.
 export const toggleTheme = () => {
-  const mode = getSettings().theme
+  const { theme: mode, lightFrom, lightTo } = getSettings()
+  if (mode === 'schedule') {
+    override = toggleOverride(new Date(), lightFrom, lightTo, override)
+    refresh()
+    return
+  }
   setSetting('theme', theme === 'dark' ? 'light' : 'dark')
-  if (mode === 'system' || mode === 'schedule')
+  if (mode === 'system')
     toastInfo('Auto theme off', { label: 'Undo', run: () => setSetting('theme', mode) })
 }
 
@@ -67,8 +77,9 @@ window.addEventListener('keydown', e => {
   }
 })
 
-export const useTheme = () =>
-  useSyncExternalStore(cb => {
-    listeners.add(cb)
-    return () => listeners.delete(cb)
-  }, getTheme)
+const sub = (cb: () => void) => {
+  listeners.add(cb)
+  return () => { listeners.delete(cb) }
+}
+export const useTheme = () => useSyncExternalStore(sub, getTheme)
+export const useOverride = () => useSyncExternalStore(sub, getOverride)

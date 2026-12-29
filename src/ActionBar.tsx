@@ -127,9 +127,9 @@ export default function ActionBar({ repo, commits, branch, remotes, stashes, dir
         const btn = (
           <button
             key={b.action}
-            className="tb-btn"
+            className={`tb-btn${b.primary ? ' primary' : ''}`}
             disabled={busy || !!b.disabled}
-            title={b.disabled ?? TITLES[b.action]}
+            title={b.disabled ?? (b.label === 'Publish branch' ? `Push ${branch.head} to ${remotes[0]} and track it` : TITLES[b.action])}
             onClick={() => run(b.action)}
           >
             <Icon />

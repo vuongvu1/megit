@@ -1,25 +1,50 @@
-import { toggleTheme, useTheme } from './theme'
+import { useSettings } from './settingsStore'
+import { toggleTheme, useOverride, useTheme } from './theme'
+import { nextSwitch } from './settings'
 
 const Sun = () => (
-  <svg viewBox="0 0 24 24" width="10" height="10" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-    <circle cx="12" cy="12" r="4.5" fill="currentColor" stroke="none" />
-    <path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" />
+  <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+    <circle cx="9" cy="9" r="3.25" />
+    <path d="M9 1.5V3M9 15v1.5M1.5 9H3M15 9h1.5M3.7 3.7l1 1M13.3 13.3l1 1M3.7 14.3l1-1M13.3 4.7l1-1" />
   </svg>
 )
 
 const Moon = () => (
-  <svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor">
-    <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+  <svg viewBox="0 0 18 18" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
+    <path d="M15 10.8A6.5 6.5 0 1 1 7.2 3a5.2 5.2 0 0 0 7.8 7.8z" />
   </svg>
 )
 
+const hhmm = (ms: number) => {
+  const d = new Date(ms)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+// Shows the theme in use; in Schedule mode a press holds the other theme until the
+// next scheduled switch, and the note beside it says when the schedule resumes.
 export default function ThemeSwitch() {
+  const theme = useTheme()
+  const override = useOverride()
+  const other = theme === 'dark' ? 'light' : 'dark'
+  const { theme: mode, lightFrom, lightTo } = useSettings()
+  let label = `Switch to ${other} theme`
+  if (mode === 'schedule') {
+    if (override) label = `Return to scheduled ${other} theme`
+    else {
+      const next = nextSwitch(new Date(), lightFrom, lightTo)
+      label = next ? `${theme === 'light' ? 'Light' : 'Dark'} until ${hhmm(next.getTime())}. Switch to ${other} now` : label
+    }
+  }
   return (
-    <label className="theme-switch" title="Toggle light/dark theme (⌘⇧0)">
-      <input type="checkbox" checked={useTheme() === 'light'} onChange={toggleTheme} />
-      <Sun />
-      <Moon />
-      <span className="knob" />
-    </label>
+    <>
+      {override && (
+        <span className="theme-note">
+          {override.until === Infinity ? 'Schedule paused' : `Schedule resumes ${hhmm(override.until)}`}
+        </span>
+      )}
+      <button className="theme-btn" onClick={toggleTheme} aria-label={label} title={`${label} (⌘⇧0)`}>
+        {theme === 'light' ? <Sun /> : <Moon />}
+      </button>
+    </>
   )
 }

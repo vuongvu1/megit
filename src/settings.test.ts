@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { DEFAULTS, PAGE_SIZES, ZOOM_PRESETS, clampZoom, nearestPreset, parse, fontStack, isLightAt, lightSpans, nextSwitch } from './settings'
+import { DEFAULTS, PAGE_SIZES, ZOOM_PRESETS, clampZoom, nearestPreset, parse, fontStack, isLightAt, lightSpans, nextSwitch, themeAt, toggleOverride } from './settings'
 
 describe('clampZoom', () => {
   it('holds the range and snaps to 0.1 steps', () => {
@@ -163,5 +163,43 @@ describe('lightSpans', () => {
   })
   it('covers the whole day for equal times', () => {
     expect(lightSpans('08:00', '08:00')).toEqual([[0, 100]])
+  })
+})
+
+describe('theme override', () => {
+  const sched = { theme: 'schedule' as const, lightFrom: '08:00', lightTo: '18:00' }
+
+  it('flips the scheduled theme until the next switch', () => {
+    const o = toggleOverride(at(10), '08:00', '18:00', null)
+    expect(o).toEqual({ theme: 'dark', until: at(18).getTime() })
+    expect(themeAt(at(10), sched, true, o)).toBe('dark')
+    expect(themeAt(at(17, 59), sched, true, o)).toBe('dark')
+    // the switch arrives: the schedule takes over again (18:00 is dark anyway)
+    expect(themeAt(at(18), sched, true, o)).toBe('dark')
+    expect(themeAt(new Date(2026, 5, 16, 8), sched, true, o)).toBe('light')
+  })
+
+  it('cancels an active override on a second toggle', () => {
+    const o = toggleOverride(at(20), '08:00', '18:00', null)
+    expect(o).toEqual({ theme: 'light', until: new Date(2026, 5, 16, 8).getTime() })
+    expect(toggleOverride(at(21), '08:00', '18:00', o)).toBeNull()
+    expect(themeAt(at(21), sched, true, null)).toBe('dark')
+  })
+
+  it('treats an expired override as none', () => {
+    const stale = { theme: 'dark' as const, until: at(9).getTime() }
+    expect(themeAt(at(10), sched, true, stale)).toBe('light')
+    expect(toggleOverride(at(10), '08:00', '18:00', stale)).toEqual({ theme: 'dark', until: at(18).getTime() })
+  })
+
+  it('lasts until cancelled when the schedule never switches', () => {
+    expect(toggleOverride(at(10), '08:00', '08:00', null)).toEqual({ theme: 'dark', until: Infinity })
+  })
+
+  it('is ignored outside Schedule mode', () => {
+    const o = { theme: 'dark' as const, until: Infinity }
+    expect(themeAt(at(10), { ...sched, theme: 'light' }, true, o)).toBe('light')
+    expect(themeAt(at(10), { ...sched, theme: 'system' }, true, o)).toBe('light')
+    expect(themeAt(at(10), { ...sched, theme: 'system' }, false, o)).toBe('dark')
   })
 })
