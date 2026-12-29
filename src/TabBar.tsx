@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { base, tilde } from './paths'
+import { useEffect, useRef, useState } from 'react'
+import { base, splitName, tilde } from './paths'
 
 export default function TabBar({ repos, home, linked, active, onSelect, onAdd, onClose, onReorder, onReorderEnd, onSettings }: {
   repos: string[]
@@ -14,6 +14,8 @@ export default function TabBar({ repos, home, linked, active, onSelect, onAdd, o
   onSettings: () => void
 }) {
   const [dragIdx, setDragIdx] = useState<number | null>(null)
+  const activeRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [active])
   return (
     <div className="tabbar">
       {/* One flex box so the version sits on the logo's bottom edge by construction,
@@ -22,12 +24,16 @@ export default function TabBar({ repos, home, linked, active, onSelect, onAdd, o
         <img src="/logo.svg" className="logo" alt="" />
         <span className="build-tag">{import.meta.env.DEV ? '[DEV]' : `v${__VERSION__}`}</span>
       </div>
+      {/* A mouse wheel only moves vertically, so it is turned sideways here. */}
+      <div className="tabs" onWheel={e => { if (!e.deltaX) e.currentTarget.scrollLeft += e.deltaY }}>
       {repos.map((r, i) => {
         const wt = linked.includes(r)
+        const [head, tail] = splitName(base(r))
         return (
         <div
           key={r}
-          className={`tab${r === active ? ' active' : ''}${wt ? ' wt' : ''}${i === dragIdx ? ' dragging' : ''}`}
+          ref={r === active ? activeRef : undefined}
+          className={`tab${r === active ? ' active' : ''}${wt ? ' wt' : ''}${head ? ' long' : ''}${i === dragIdx ? ' dragging' : ''}`}
           title={tilde(r, home)}
           draggable
           onClick={() => onSelect(r)}
@@ -45,7 +51,7 @@ export default function TabBar({ repos, home, linked, active, onSelect, onAdd, o
           }}
           onDragEnd={() => { setDragIdx(null); onReorderEnd() }}
         >
-          {wt ? `⎇ ${base(r)}` : base(r)}
+          <span className="tab-name">{wt && <span>⎇ </span>}<span className="tab-head">{head}</span><span>{tail}</span></span>
           <button className="tab-close" title={`Close ${base(r)}`} aria-label={`Close ${base(r)}`} onClick={e => { e.stopPropagation(); onClose(r) }}>
             {/* SVG, not a × glyph: a text glyph is placed by the font's baseline, so flex centering
                 centers its line box and leaves the visible ink off-centre. This cross is symmetric
@@ -57,6 +63,7 @@ export default function TabBar({ repos, home, linked, active, onSelect, onAdd, o
         </div>
         )
       })}
+      </div>
       <button className="tab-add" onClick={onAdd}>+</button>
       <button className="tab-cog" onClick={onSettings} title="Settings" aria-label="Settings">
         {/* Inline SVG, not an icon package — runtime dependencies stay at ws. */}

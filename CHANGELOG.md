@@ -10,6 +10,21 @@ bundled UI and may change in any release.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-29
+
+### Added
+
+- **Automatic theme.** Settings → Theme can follow the system or a schedule (light 08:00–18:00 by
+  default). Switching by hand turns it off, with Undo.
+
+### Changed
+
+- **Settings dialog.** Now split into sections, with a live preview of the commit graph and a day
+  bar for the light hours.
+- **Buttons and fields** use the app font everywhere, and button text is slightly larger.
+- **Tab widths.** Long repo names are shortened in the middle, and tabs shrink, then scroll, when
+  the window runs out of room.
+
 ## [1.0.0] - 2026-12-10
 
 First stable release: the CLI and config file format are now covered by semver.

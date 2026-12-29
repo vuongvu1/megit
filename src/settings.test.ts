@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { DEFAULTS, PAGE_SIZES, ZOOM_PRESETS, clampZoom, nearestPreset, parse, fontStack } from './settings'
+import { DEFAULTS, PAGE_SIZES, ZOOM_PRESETS, clampZoom, nearestPreset, parse, fontStack, isLightAt, lightSpans, nextSwitch } from './settings'
 
 describe('clampZoom', () => {
   it('holds the range and snaps to 0.1 steps', () => {
@@ -98,5 +98,70 @@ describe('PAGE_SIZES', () => {
   it('offers the default, and nothing the server would cap', () => {
     expect(PAGE_SIZES).toContain(DEFAULTS.pageSize)
     expect(Math.max(...PAGE_SIZES)).toBeLessThanOrEqual(5000)
+  })
+})
+
+const at = (h: number, m = 0) => new Date(2026, 5, 15, h, m)
+
+describe('isLightAt', () => {
+  it('includes the start and excludes the end', () => {
+    expect(isLightAt(at(7, 59), '08:00', '18:00')).toBe(false)
+    expect(isLightAt(at(8), '08:00', '18:00')).toBe(true)
+    expect(isLightAt(at(17, 59), '08:00', '18:00')).toBe(true)
+    expect(isLightAt(at(18), '08:00', '18:00')).toBe(false)
+  })
+  it('wraps past midnight', () => {
+    expect(isLightAt(at(23), '20:00', '06:00')).toBe(true)
+    expect(isLightAt(at(5), '20:00', '06:00')).toBe(true)
+    expect(isLightAt(at(12), '20:00', '06:00')).toBe(false)
+  })
+  it('is light all day for equal times', () => {
+    expect(isLightAt(at(3), '08:00', '08:00')).toBe(true)
+  })
+})
+
+describe('nextSwitch', () => {
+  it('finds the next boundary strictly after now', () => {
+    expect(nextSwitch(at(7), '08:00', '18:00')).toEqual(at(8))
+    expect(nextSwitch(at(8), '08:00', '18:00')).toEqual(at(18))
+    expect(nextSwitch(at(18), '08:00', '18:00')).toEqual(new Date(2026, 5, 16, 8))
+  })
+  it('handles a window across midnight', () => {
+    expect(nextSwitch(at(21), '20:00', '06:00')).toEqual(new Date(2026, 5, 16, 6))
+  })
+  it('has nothing to wait for when the times are equal', () => {
+    expect(nextSwitch(at(3), '08:00', '08:00')).toBeNull()
+  })
+})
+
+describe('parse: theme', () => {
+  it('defaults to dark, 08:00 to 18:00', () => {
+    expect(DEFAULTS).toMatchObject({ theme: 'dark', lightFrom: '08:00', lightTo: '18:00' })
+  })
+  it('keeps valid values', () => {
+    const v = { theme: 'schedule', lightFrom: '20:00', lightTo: '06:30' }
+    expect(parse(JSON.stringify(v), DEFAULTS)).toMatchObject(v)
+  })
+  it('falls back per field for invalid ones', () => {
+    const p = parse('{"theme":"blue","lightFrom":"25:00","lightTo":"8:00"}', DEFAULTS)
+    expect(p).toMatchObject({ theme: 'dark', lightFrom: '08:00', lightTo: '18:00' })
+  })
+  it('keeps a migrated light theme when older settings lack the field', () => {
+    expect(parse('{"zoom":1.2}', { ...DEFAULTS, theme: 'light' }).theme).toBe('light')
+  })
+})
+
+describe('lightSpans', () => {
+  it('is one stretch of the day, in percent', () => {
+    expect(lightSpans('06:00', '18:00')).toEqual([[25, 75]])
+  })
+  it('splits in two when the hours cross midnight', () => {
+    expect(lightSpans('18:00', '06:00')).toEqual([[0, 25], [75, 100]])
+  })
+  it('has no empty stretch when light ends at midnight', () => {
+    expect(lightSpans('18:00', '00:00')).toEqual([[75, 100]])
+  })
+  it('covers the whole day for equal times', () => {
+    expect(lightSpans('08:00', '08:00')).toEqual([[0, 100]])
   })
 })
