@@ -123,48 +123,48 @@ button:hover { background: var(--border); }
 .tab-cog:hover { background: none; color: var(--fg); }
 
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 10; }
-/* Percentages of the fixed, inset-0 backdrop rather than vh: viewport units are
-   computed before :root's zoom is applied and then scaled by it, so 70vh renders
-   as 112% of the screen at zoom 1.6 and pushes the header off the top. The
-   backdrop is already the right size at any zoom, so resolve against it. */
-.modal { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px; width: 480px; max-height: 70%; display: flex; flex-direction: column; }
-.modal-head { display: flex; gap: 8px; align-items: center; padding: 10px; border-bottom: 1px solid var(--border); }
-.modal-path { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-dim); }
 
-/* Settings dialog. Fixed size, so it doesn't jump between sections: only
-   .settings-body scrolls. Both caps are percentages of the fixed backdrop, so a
+/* The dialog shell (Dialog.tsx) Settings and Add project share. Fixed size, so it
+   doesn't jump between sections: only the panes inside scroll. Both caps are percentages of the fixed backdrop, so a
    small window or a high text size shrinks the dialog instead of clipping it.
+   Percentages of the fixed, inset-0 backdrop rather than vh: viewport units are
+   computed before :root's zoom is applied and then scaled by it, so 90vh would
+   overflow the screen at zoom 1.6. The backdrop is the right size at any zoom.
    --edge is the control border colour: --border is too
    faint for the 3:1 a control's outline needs. */
-.modal.settings {
+.dialog {
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
   --t1: 13px; --t2: 14px; --t3: 15px; --t4: 18px;
   --edge: #7c8594;
   width: 760px; max-width: 92%; height: 548px; max-height: 90%;
+  display: flex; flex-direction: column; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px;
   overflow: hidden; container-type: inline-size;
   font-size: var(--t3); line-height: 20px; color-scheme: dark;
 }
-:root[data-theme="light"] .modal.settings { --edge: #808995; color-scheme: light; }
-.modal.settings :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.modal.settings :is(h1, h2) { margin: 0; font-size: var(--t4); line-height: 24px; font-weight: 700; }
+:root[data-theme="light"] .dialog { --edge: #808995; color-scheme: light; }
+.dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dialog :is(h1, h2) { margin: 0; font-size: var(--t4); line-height: 24px; font-weight: 700; }
 
-.settings-layout { height: 100%; display: grid; grid-template: "nav main" 1fr "foot main" auto / 184px minmax(0, 1fr); }
-.settings-nav { grid-area: nav; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s1); padding: 18px var(--s3); background: var(--bg); }
+.dialog-layout { height: 100%; display: grid; grid-template: "side main" 1fr "foot main" auto / var(--side-w) minmax(0, 1fr); }
+.dialog-side { grid-area: side; min-height: 0; display: flex; flex-direction: column; background: var(--bg); }
+.dialog-side-foot { grid-area: foot; display: flex; flex-direction: column; }
+.dialog-main { grid-area: main; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); }
+.dialog-head { flex-shrink: 0; height: 60px; padding: 0 var(--s4) 0 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
+/* Icon-only, so it needs the aria-label a text button must not have. */
+.dialog-close { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: none; background: none; border-radius: 6px; }
+.dialog-close:hover { background: var(--bg-hover); }
+
+.settings-nav { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--s1); padding: 18px var(--s3); }
 .settings-nav h1 { padding: 0 10px 14px; }
 .settings-nav button { flex-shrink: 0; min-height: 36px; padding: 6px 10px; border: 0; border-radius: 6px; background: none; font-size: var(--t3); text-align: left; }
 .settings-nav button:hover { background: var(--bg-hover); }
 .settings-nav button[aria-current] { background: var(--bg-selected); font-weight: 700; }
-.settings-foot { grid-area: foot; display: flex; flex-direction: column; padding: var(--s3) 22px var(--s4); background: var(--bg); font-size: var(--t1); color: var(--fg-dim); }
+.settings-foot { flex: 1; display: flex; flex-direction: column; padding: var(--s3) 22px var(--s4); background: var(--bg); font-size: var(--t1); color: var(--fg-dim); }
 .settings-foot a { color: inherit; }
 .settings-foot a:hover { color: var(--fg); }
 
-.settings-main { grid-area: main; min-height: 0; display: flex; flex-direction: column; border-left: 1px solid var(--border); }
-.settings-head { flex-shrink: 0; height: 60px; padding: 0 var(--s4) 0 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); }
-/* Icon-only, so it needs the aria-label a text button must not have. */
-.settings-close { display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: none; background: none; border-radius: 6px; }
-.settings-close:hover { background: var(--bg-hover); }
 .settings-body { flex: 1; min-height: 0; overflow-y: auto; padding: var(--s2) 28px var(--s3); }
-.modal.settings .settings-body:focus-visible { outline-offset: -2px; }
+.dialog .settings-body:focus-visible { outline-offset: -2px; }
 
 /* The real graph's rows with the pointer behaviour off. The column widths are the
    same variables RepoView sets when a splitter is dragged. */
@@ -179,14 +179,14 @@ button:hover { background: var(--border); }
 .settings-text:has(.settings-help) { flex: 1 1 0; min-width: min(200px, 100%); max-width: 330px; }
 .settings-help { margin-top: var(--s1); font-size: var(--t2); color: var(--fg-dim); }
 
-.modal.settings :is(select, input) {
+.dialog.settings :is(select, input) {
   height: 36px; padding: 0 10px; font-size: var(--t3);
   background: var(--bg-panel); color: var(--fg);
   border: 1px solid var(--edge); border-radius: 7px;
 }
 /* appearance:none drops the native control chrome that made these read as
    foreign; the caret is a static grey that carries in both themes. */
-.modal.settings select {
+.dialog.settings select {
   width: 232px; max-width: 100%;
   appearance: none; padding-right: var(--s5);
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23808995' stroke-width='1.5'%3E%3Cpath d='M3 4.5 6 7.5 9 4.5'/%3E%3C/svg%3E");
@@ -196,7 +196,7 @@ button:hover { background: var(--border); }
 .settings-seg { display: flex; border: 1px solid var(--edge); border-radius: 7px; overflow: hidden; }
 .settings-seg button { height: 34px; padding: 0 13px; border: 0; border-radius: 0; background: none; font-size: var(--t3); }
 .settings-seg button:hover { background: var(--bg-hover); }
-.modal.settings button[aria-pressed="true"] { background: var(--bg-selected); font-weight: 700; }
+.dialog.settings button[aria-pressed="true"] { background: var(--bg-selected); font-weight: 700; }
 /* Inside, because the group clips its rounded corners. */
 .settings-seg button:focus-visible { outline-offset: -3px; }
 /* Each size button is its own label: the "Aa" grows with the size it applies, so
@@ -209,7 +209,7 @@ button:hover { background: var(--border); }
 .light-hours { margin-bottom: var(--s3); padding: 10px 14px; border-radius: 8px; background: var(--bg); }
 .light-hours-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); }
 .light-hours-times { display: flex; align-items: center; gap: var(--s2); color: var(--fg-dim); }
-.modal.settings .light-hours input { width: 118px; min-width: 0; height: 34px; padding: 0 var(--s2); }
+.dialog.settings .light-hours input { width: 118px; min-width: 0; height: 34px; padding: 0 var(--s2); }
 .light-hours input::-webkit-calendar-picker-indicator { margin: 0; padding: 0; }
 /* Fixed colours: they stand for day and night, whichever theme is showing. */
 .day-bar { position: relative; height: 12px; margin-top: var(--s3); border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; background: #3a4152; }
@@ -230,18 +230,60 @@ button:hover { background: var(--border); }
 .settings-picks button:hover { background: var(--bg-hover); }
 .settings-picks code { font-size: inherit; }
 
+/* Add project (DirBrowser.tsx). Every row is a real button: Tab reaches it, and
+   the selected or current one carries aria-pressed / aria-current. */
+.ap-side { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 18px var(--s3) 0; }
+.ap-side h1 { padding: 0 10px 14px; }
+.dialog .ap-search { flex-shrink: 0; width: 100%; height: 36px; padding: 0 10px; background: var(--bg-panel); color: var(--fg); border: 1px solid var(--edge); border-radius: 7px; font: inherit; }
+.ap-search::placeholder { color: var(--fg-dim); opacity: 1; }
+.ap-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; }
+.ap-recent { margin-top: var(--s2); padding-bottom: 10px; }
+.ap-folders { padding: 2px 18px 10px; }
+.dialog .ap-row { flex-shrink: 0; display: flex; align-items: center; gap: 10px; width: 100%; height: 34px; padding: 0 10px 0 8px; border: 0; border-radius: 6px; background: none; color: var(--fg); font-size: var(--t3); text-align: left; white-space: nowrap; }
+.ap-folders .ap-row { height: 36px; padding: 0 10px; }
+.dialog .ap-row:hover:not(:disabled) { background: var(--bg-hover); }
+/* the row ↑/↓ in the search field points at (Enter opens it), shown only while the
+   field has focus; a ring rather than a fill, so it also shows on the current row */
+.ap-side:has(.ap-search:focus) .ap-row.cur { box-shadow: inset 0 0 0 2px var(--edge); }
+.dialog .ap-row:is([aria-current="true"], [aria-pressed="true"]) { background: var(--bg-selected); }
+.dialog .ap-row:focus-visible { outline-offset: -2px; }
+.ap-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ap-meta { font-size: var(--t1); color: var(--fg-dim); }
+.ap-glyph { display: inline-flex; color: var(--fg-dim); }
+.ap-glyph.repo { color: var(--accent); }
+.ap-empty { margin: var(--s2) 10px; font-size: var(--t2); color: var(--fg-dim); }
+.ap-crumbs { flex-shrink: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 2px; padding: 10px 28px 6px 18px; }
+.ap-crumb { display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.ap-sep { color: var(--fg-dim); }
+.dialog .ap-crumbs .ap-row { width: auto; height: 32px; padding: 0 6px; }
+.dialog .ap-crumbs .ap-row[aria-current] { font-weight: 700; background: none; }
+.dialog .ap-crumbs .ap-row[aria-current]:hover { background: var(--bg-hover); }
+.dialog .ap-up { justify-content: center; width: 32px; padding: 0; margin-right: 4px; }
+.dialog .ap-up:disabled { color: var(--fg-dim); opacity: .5; cursor: default; }
+.ap-foot { flex-shrink: 0; height: 60px; display: flex; align-items: center; justify-content: space-between; gap: var(--s4); padding: 0 var(--s4) 0 28px; border-top: 1px solid var(--border); }
+.ap-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--t2); color: var(--fg-dim); }
+.ap-hint.error { color: var(--fg); }
+.dialog .ap-add { flex-shrink: 0; height: 36px; padding: 0 16px; border: 0; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-weight: 700; }
+.dialog .ap-add:hover:not(:disabled) { filter: brightness(1.08); }
+.dialog .ap-add:disabled { background: var(--bg-hover); color: var(--fg-dim); cursor: default; }
+
 /* Too narrow for two columns: the sections become a row on top, still always in
    view. A container query, so a large text size triggers it as well. */
 @container (max-width: 600px) {
-  .settings-layout { grid-template: "nav" auto "main" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); }
+  .dialog-layout { grid-template: "side" auto "main" minmax(0, 1fr) "foot" auto / minmax(0, 1fr); }
+  .dialog-main { border: solid var(--border); border-width: 1px 0; }
+  .dialog-head { height: 48px; padding-left: var(--s4); }
   .settings-nav { flex-flow: row wrap; padding: var(--s2) var(--s3); }
   .settings-nav h1 { display: none; }
   .settings-nav button { padding-inline: var(--s2); }
-  .settings-main { border: solid var(--border); border-width: 1px 0; }
-  .settings-head { height: 48px; padding-left: var(--s4); }
   .settings-body { padding-inline: var(--s4); }
   .settings-foot { flex-flow: row wrap; gap: 0 var(--s3); padding: var(--s2) var(--s4); }
   .settings-preview { --refs-w: 104px; }
+  .ap-side { padding-top: var(--s2); }
+  .ap-side h1 { display: none; }
+  .ap-recent { max-height: 112px; }
+  .ap-crumbs, .ap-folders { padding-inline: var(--s3); }
+  .ap-foot { height: 52px; padding-left: var(--s4); }
   .settings-preview .date { display: none; }
 }
 
@@ -259,28 +301,11 @@ button:hover { background: var(--border); }
 .sc-plus { flex: none; color: var(--fg-dim); }
 .sc-label { font-size: var(--t2); color: var(--fg-dim); }
 
-.dirlist { list-style: none; margin: 0; padding: 4px; overflow-y: auto; }
-.dirlist li { display: flex; align-items: center; padding: 4px 8px; border-radius: 4px; }
-.dirlist li:hover { background: var(--bg-hover); }
-.dirname { flex: 1; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.modal-label { padding: 8px 12px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--fg-dim); }
-.modal-path b { color: var(--fg); }
-/* The repo picker is two panes side by side, so it needs the extra width. Fixed
-   height: panes scroll independently and the dialog never resizes as you navigate.
-   overflow:hidden keeps the recent pane's background inside the rounded corners. */
-.picker { flex-direction: row; width: 720px; height: 440px; max-height: 80%; overflow: hidden; }
-.picker-pane { flex: 1; display: flex; flex-direction: column; min-width: 0; }
-.picker-recent { flex: none; width: 240px; border-right: 1px solid var(--border); background: var(--bg-tab); }
-.picker-recent .dirlist li.sel { background: var(--bg-selected); }
-.picker-recent .dirlist li.cur:not(.sel) { background: var(--bg-hover); }
-.recent-filter { margin: 2px 12px 4px; padding: 3px 6px; background: var(--bg-panel); color: var(--fg); border: 1px solid var(--border); border-radius: 5px; font: inherit; min-width: 0; }
-.repo-logo { position: relative; width: 18px; height: 18px; margin-right: 8px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 10px; font-weight: 600; color: #fff; overflow: hidden; }
+.repo-logo { position: relative; width: 20px; height: 20px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 4px; font-size: 12px; font-weight: 700; color: #fff; overflow: hidden; }
 .repo-logo img { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); object-fit: contain; }
 /* Favicons are drawn for the browser's own chrome, so a dark-on-transparent mark
    disappears against the panel. A light plate makes every icon legible in both themes. */
 .repo-logo.has-icon { background: #fff; }
-.recent-dot { width: 6px; height: 6px; border-radius: 50%; background: #2ea043; flex-shrink: 0; }
-.dir-chevron { color: var(--fg-faint); cursor: pointer; padding-left: 8px; }
 
 .repoview { flex: 1; display: flex; flex-direction: column; min-height: 0; background: var(--bg-panel); animation: appear 0.5s ease-out; }
 @keyframes appear { from { opacity: 0; } }

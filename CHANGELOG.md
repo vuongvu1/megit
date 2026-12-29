@@ -16,6 +16,7 @@ bundled UI and may change in any release.
 
 - **Ahead/behind counts on branch chips** (↑ to push, ↓ to pull), as of the last fetch.
 - **Publish branch.** Push reads "Publish branch" when the branch has no upstream yet.
+- **Add project** lists symlinked folders and reopens at the last folder you browsed.
 
 ### Changed
 
@@ -27,10 +28,13 @@ bundled UI and may change in any release.
   and hashes and dimmed text meet AA contrast in both themes.
 - **Graph column** fits the lanes in use, up to a maximum set by dragging its splitter.
 - **Refs column** starts wider (260px), so most branch names fit.
+- **Add project dialog** restyled to match Settings: click a repo to select it, then add it from
+  the footer ("Go to tab" if it's already open). Recent projects show "Open" instead of a dot.
 
 ### Fixed
 
 - A shortcut description that wraps in Settings now lines up with its keys.
+- Tab no longer leaves the Settings and Add project dialogs for the page behind them.
 
 ## [1.1.0] - 2026-12-29
 

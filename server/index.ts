@@ -1,11 +1,12 @@
 import { createApp, serveStatic, type Handler } from './http.ts'
 import { execFile, spawn } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile, realpath, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { loadConfig, saveConfig, isPermutation, touchRecent, type Config } from './config.ts'
 import { resolveAvatar, parseGithubRemote } from './avatars.ts'
+import { isRepoDir, listDirs } from './repoDir.ts'
 import { mergeMatches, parseBranchHeader, parseMergeTree, parseTracking, parseLog, parseMatches, parseMeta, parseNameStatus, parseStatus, stashIndex, LOG_FORMAT, META_FORMAT } from './parse.ts'
 import { pickOperation, STATE_FILES, type OpKind } from './operation.ts'
 import { checkoutPlan } from './checkout.ts'
@@ -139,19 +140,12 @@ app.put('/api/repos/order', (req, res) => {
 
 app.get('/api/fs', (req, res) => {
   const path = resolve(String(req.query.path ?? homedir()))
-  let entries
   try {
-    entries = readdirSync(path, { withFileTypes: true })
+    const parent = dirname(path)
+    res.json({ path, parent: parent === path ? null : parent, dirs: listDirs(path), isRepo: isRepoDir(path) })
   } catch (e) {
     res.status(400).json({ error: (e as Error).message })
-    return
   }
-  const dirs = entries
-    .filter(e => e.isDirectory() && !e.name.startsWith('.'))
-    .map(e => ({ name: e.name, path: join(path, e.name), isRepo: existsSync(join(path, e.name, '.git')) }))
-    .sort((a, b) => a.name.localeCompare(b.name))
-  const parent = dirname(path)
-  res.json({ path, parent: parent === path ? null : parent, dirs, isRepo: existsSync(join(path, '.git')) })
 })
 
 app.get('/api/graph', repoGuard, async (req, res) => {
