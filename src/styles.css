@@ -78,14 +78,25 @@ button:hover { background: var(--border); }
 /* Above the .modal-backdrop (z-index 10) — a checkout started from a dialog can fail. */
 .toasts { position: fixed; bottom: 12px; right: 12px; z-index: 20; display: flex; flex-direction: column; gap: 6px; max-width: 380px; }
 .toast { padding: 8px 10px; border-radius: 6px; background: var(--bg-panel); border: 1px solid #e06c75; border-left-width: 3px; color: var(--fg); white-space: pre-wrap; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); animation: appear .15s ease-out; }
+.toast.info { border-color: #5a80b0; }
+.toast button { margin-left: 10px; }
 
 .tabbar { display: flex; gap: 2px; background: var(--bg-tabbar); padding: 6px 6px 0; flex-shrink: 0; }
 /* align-items:flex-end puts the logo's bottom edge and the version's baseline box
    on one line; the tag's line-height:1 means its box bottom is where the glyphs
    actually end, so they finish flush. */
-.brand { display: flex; align-items: flex-end; gap: 5px; align-self: center; margin: 0 6px 6px 2px; }
+.brand { flex-shrink: 0; display: flex; align-items: flex-end; gap: 5px; align-self: center; margin: 0 6px 6px 2px; }
 .logo { width: 18px; height: 18px; display: block; pointer-events: none; }
-.tab { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px 6px 0 0; background: var(--bg-tab); cursor: pointer; }
+/* Only the tabs scroll; the brand, + and the cog keep their place. */
+.tabs { display: flex; gap: 2px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tab { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px 6px 0 0; background: var(--bg-tab); cursor: pointer; }
+/* Fit the name up to 180px, then shrink, then the row scrolls. The min-width is explicit
+   because the automatic one is the full name, which would stop the tab shrinking. */
+.tab.long { flex-shrink: 1; min-width: 104px; max-width: 180px; }
+/* Room for the ⎇ marker, which never shrinks. */
+.tab.wt.long { min-width: 120px; }
+.tab-name { display: flex; min-width: 0; white-space: pre; }
+.tab-head { overflow: hidden; text-overflow: ellipsis; }
 .tab.active { background: var(--bg-panel); }
 .tab.wt { color: #c8a6ff; }
 .tab.wt.active { color: #a371f7; }
@@ -97,10 +108,10 @@ button:hover { background: var(--border); }
 .tab-close { border: none; background: none; padding: 0; margin: -2px -4px -2px 0; width: 18px; height: 18px; flex-shrink: 0; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--fg-dim); }
 /* --border, not --bg-hover: the latter is nearly identical to the active tab's --bg-panel. */
 .tab-close:hover { background: var(--border); color: var(--fg); }
-.tab-add { border: none; padding: 6px 12px; background: none; font-size: 15px; }
+.tab-add { flex-shrink: 0; border: none; padding: 6px 12px; background: none; font-size: 15px; }
 .build-tag { line-height: 1; font-size: 11px; color: var(--fg-faint); user-select: none; }
 /* margin-left:auto takes the right edge the version tag used to hold. */
-.tab-cog { display: inline-flex; align-items: center; margin: 0 4px 6px auto; padding: 3px; border: none; background: none; color: var(--fg-faint); align-self: center; }
+.tab-cog { flex-shrink: 0; display: inline-flex; align-items: center; margin: 0 4px 6px auto; padding: 3px; border: none; background: none; color: var(--fg-faint); align-self: center; }
 .tab-cog:hover { background: none; color: var(--fg); }
 
 .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 10; }
@@ -156,7 +167,6 @@ button:hover { background: var(--border); }
   background-repeat: no-repeat; background-position: right var(--s2) center; background-size: 12px;
 }
 .modal.settings input[type=checkbox] { width: 15px; height: 15px; margin: 0; justify-self: end; accent-color: #5a80b0; }
-.modal.settings .theme-switch { justify-self: end; }
 /* Segmented, like the diff toolbar's Unified|Split, and filling the control column
    exactly so it aligns with the selects. auto-columns, not a fixed count: the
    same class serves the four zoom presets and the two diff modes. */
@@ -166,6 +176,13 @@ button:hover { background: var(--border); }
 .settings-seg button:first-child { border-radius: 5px 0 0 5px; }
 .settings-seg button:last-child { border-radius: 0 5px 5px 0; }
 .settings-seg button.active { background: var(--bg-selected); color: var(--fg); }
+/* Small enough for "Schedule" to fit a quarter of the control column. */
+.theme-modes button { font-size: var(--t1); text-transform: capitalize; }
+.theme-hours { display: flex; align-items: center; gap: var(--s1); font-size: var(--t2); color: var(--fg-dim); }
+/* Tight enough for a 12-hour clock's AM/PM to fit beside the picker icon. */
+.modal.settings .theme-hours input { min-width: 0; padding: 0 var(--s1); color-scheme: dark; }
+.theme-hours input::-webkit-calendar-picker-indicator { width: 14px; margin: 0; padding: 0; }
+:root[data-theme="light"] .modal.settings .theme-hours input { color-scheme: light; }
 /* Each zoom button is its own label: the "aA" renders at the size that button
    applies, so the control demonstrates rather than describes. Percentages stay
    in the tooltip for anyone who wants them. */

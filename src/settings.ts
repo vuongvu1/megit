@@ -1,6 +1,12 @@
 // Pure half of the settings feature: no document, no localStorage, so vitest can
 // import it in its node environment. The DOM side lives in settingsStore.ts.
+export const THEME_MODES = ['light', 'dark', 'system', 'schedule'] as const
+export type ThemeMode = (typeof THEME_MODES)[number]
+
 export type Settings = {
+  theme: ThemeMode
+  lightFrom: string // 'HH:MM', local time; read only when theme is 'schedule'
+  lightTo: string
   fontFamily: string // '' = the bundled Ubuntu Mono stack declared on :root
   zoom: number
   avatars: boolean
@@ -32,6 +38,9 @@ export const nearestPreset = (zoom: number) =>
 export const PAGE_SIZES = [100, 150, 200, 500, 1000] as const
 
 export const DEFAULTS: Settings = {
+  theme: 'dark',
+  lightFrom: '08:00',
+  lightTo: '18:00',
   fontFamily: '',
   zoom: 1,
   avatars: true,
@@ -45,6 +54,28 @@ export const DEFAULTS: Settings = {
 export const clampZoom = (n: number) =>
   Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(n * 10) / 10))
 
+export const isTime = (v: unknown): v is string =>
+  typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
+
+// Zero-padded HH:MM sorts as text, so the window needs no minute arithmetic.
+// from > to is a window across midnight; equal times are light all day.
+export function isLightAt(now: Date, from: string, to: string): boolean {
+  const t = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  return from < to ? t >= from && t < to : t >= from || t < to
+}
+
+// Null when there is nothing to wait for. Boundaries come from the local calendar
+// rather than now + 24h, which lands an hour off across a daylight-saving change.
+export function nextSwitch(now: Date, from: string, to: string): Date | null {
+  if (from === to) return null
+  const at = (day: number, time: string) => {
+    const [h, m] = time.split(':').map(Number)
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate() + day, h, m)
+  }
+  const next = [at(0, from), at(0, to), at(1, from), at(1, to)].filter(d => d > now)
+  return next.reduce((a, b) => (b < a ? b : a))
+}
+
 // Field-by-field with a type check each, so a hand-edited or truncated value
 // degrades to the default instead of poisoning the store with a string zoom.
 export function parse(raw: string | null, defaults: Settings): Settings {
@@ -57,6 +88,9 @@ export function parse(raw: string | null, defaults: Settings): Settings {
   }
   if (!o || typeof o !== 'object') return defaults
   return {
+    theme: THEME_MODES.includes(o.theme!) ? o.theme! : defaults.theme,
+    lightFrom: isTime(o.lightFrom) ? o.lightFrom : defaults.lightFrom,
+    lightTo: isTime(o.lightTo) ? o.lightTo : defaults.lightTo,
     fontFamily: typeof o.fontFamily === 'string' ? o.fontFamily : defaults.fontFamily,
     zoom: typeof o.zoom === 'number' && Number.isFinite(o.zoom) ? clampZoom(o.zoom) : defaults.zoom,
     avatars: typeof o.avatars === 'boolean' ? o.avatars : defaults.avatars,

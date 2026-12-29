@@ -10,6 +10,16 @@ bundled UI and may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- **Automatic theme.** Settings → Theme can follow the system or a schedule (light 08:00–18:00 by
+  default). Switching by hand turns it off, with Undo.
+
+### Changed
+
+- **Tab widths.** Long repo names are shortened in the middle, and tabs shrink, then scroll, when
+  the window runs out of room.
+
 ## [1.0.0] - 2026-12-10
 
 First stable release: the CLI and config file format are now covered by semver.

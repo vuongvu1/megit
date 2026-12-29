@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
-import ThemeSwitch from './ThemeSwitch'
-import { useSettings, setSetting } from './settingsStore'
-import { DEFAULTS, PAGE_SIZES, ZOOM_PRESETS, nearestPreset } from './settings'
+import { getSettings, useSettings, setSetting } from './settingsStore'
+import { DEFAULTS, PAGE_SIZES, THEME_MODES, ZOOM_PRESETS, isTime, nearestPreset } from './settings'
 import { GROUPS, SHORTCUTS, renderKeys } from './shortcuts'
 
 // navigator.platform is deprecated but still the only synchronous way to tell;
@@ -15,6 +14,24 @@ const FONTS = [
   { label: 'System monospace', value: 'ui-monospace, monospace' },
   { label: 'System UI', value: 'system-ui, sans-serif' },
 ]
+
+// Uncontrolled: a time field reads as '' while it is being typed into, and a
+// controlled one would snap back to the old value mid-edit. Saved on leaving the
+// field, not per keystroke: the "1" of "10:00" already reads as 01:00 and would
+// flash the theme. Leaving it unfinished puts the saved time back.
+const TimeInput = ({ k, label }: { k: 'lightFrom' | 'lightTo'; label: string }) => (
+  <input
+    type="time"
+    aria-label={label}
+    defaultValue={getSettings()[k]}
+    onBlur={e => {
+      if (isTime(e.target.value)) setSetting(k, e.target.value)
+      else e.target.value = getSettings()[k]
+    }}
+    // Escape closes the dialog, and an unmounting field gets no blur event.
+    onKeyDown={e => { if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur() }}
+  />
+)
 
 // Reuses .modal-backdrop / .modal, and DirBrowser's Escape-to-close effect.
 export default function Settings({ onClose }: { onClose: () => void }) {
@@ -44,11 +61,23 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           <div className="settings-group">
             <div className="settings-h">Appearance</div>
             <div className="settings-row">
-              <label>Theme</label>
-              {/* The same switch as the toolbar, bound to the same theme.ts store,
-                  so the two can never disagree. */}
-              <ThemeSwitch />
+              <label id="set-theme-l">Theme</label>
+              <div className="settings-seg theme-modes" role="group" aria-labelledby="set-theme-l">
+                {THEME_MODES.map(m => (
+                  <button key={m} className={m === s.theme ? 'active' : ''} aria-pressed={m === s.theme} onClick={() => setSetting('theme', m)}>{m}</button>
+                ))}
+              </div>
             </div>
+            {s.theme === 'schedule' && (
+              <div className="settings-row">
+                <label>Light from</label>
+                <div className="theme-hours">
+                  <TimeInput k="lightFrom" label="Light from" />
+                  <span>to</span>
+                  <TimeInput k="lightTo" label="Light until" />
+                </div>
+              </div>
+            )}
             <div className="settings-row">
               <label>Text size</label>
               <div className="settings-seg zoom-presets">
