@@ -43,7 +43,7 @@ Ref chips sit in their own resizable column to the left — local branches, remo
 
 Light, dark, follow the system, or switch on a schedule (Settings). Each side has its own palette: Nord, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox or Solarized for dark; Catppuccin Latte, Gruvbox or Solarized for light. The toolbar's theme button or <kbd>⌘</kbd><kbd>⇧</kbd><kbd>0</kbd> flips it; on a schedule, that lasts only until the next scheduled switch.
 
-![megit in the light theme](docs/graph-light.png)
+![the commit graph in all eleven looks: megit dark and light, Nord, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Dark, Catppuccin Latte, Gruvbox Light and Solarized Light](docs/themes.png)
 
 ### Uncommitted work is part of the graph
 
