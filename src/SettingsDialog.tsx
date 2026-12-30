@@ -178,7 +178,7 @@ function History() {
       </Row>
       <Row
         title={<label htmlFor="set-page">Commits per load</label>}
-        help={<div id="set-page-h" className="settings-help">Higher means fewer loads while scrolling, but a slower first paint on big repositories. Search covers loaded commits only, unless you choose “Search all history”.</div>}
+        help={<div id="set-page-h" className="settings-help">Higher means fewer loads while scrolling, but a slower first paint on big repositories. Search covers loaded commits only, unless you choose “All history”.</div>}
       >
         <select id="set-page" aria-describedby="set-page-h" value={s.pageSize} onChange={e => setSetting('pageSize', Number(e.target.value))}>
           {PAGE_SIZES.map(n => <option key={n} value={n}>{n}{n === DEFAULTS.pageSize ? ' (default)' : ''}</option>)}

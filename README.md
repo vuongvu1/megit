@@ -10,7 +10,7 @@ It writes, too: stage/unstage/discard, commit and amend, branch and tag create/d
 
 ## Getting started
 
-Requires Node ≥ 22. The package is 1.8 MB, with `ws` as its only runtime dependency and no install scripts.
+Requires Node ≥ 22. `ws` is its only runtime dependency, and it has no install scripts.
 
 ```bash
 npx megit-app
@@ -35,13 +35,13 @@ Or install it once with `npm i -g megit-app` and run `megit`, `megit start` and 
 
 ### Commit graph with lanes
 
-Branches get their own colour and lane. The checked-out branch's path is drawn thicker so you can follow it at a glance, and merges bulge around the lanes they cross instead of cutting through them. Commits page in 200 at a time and load more on demand, so opening a repository never waits on the full history.
+Branches get their own colour and lane. The checked-out branch's path is drawn thicker so you can follow it at a glance, and merges bulge around the lanes they cross instead of cutting through them. Commits page in 150 at a time (adjustable in Settings) and load more as you scroll, so opening a repository never waits on the full history.
 
-Ref chips sit in their own resizable column to the left — local branches, remotes, and tags — and the graph column and message column can be dragged to whatever widths suit the repo.
+Ref chips sit in their own resizable column to the left — local branches, remotes, and tags. A local branch's chip shows how far it is ahead (↑) of and behind (↓) its upstream, as of the last fetch. The graph column and message column can be dragged to whatever widths suit the repo.
 
 ### Light and dark themes
 
-Toggle with the switch in the toolbar or <kbd>⌘</kbd><kbd>⇧</kbd><kbd>0</kbd>. The choice persists.
+Light, dark, follow the system, or switch on a schedule (Settings). The toolbar's theme button or <kbd>⌘</kbd><kbd>⇧</kbd><kbd>0</kbd> flips it; on a schedule, that lasts only until the next scheduled switch.
 
 ![megit in the light theme](docs/graph-light.png)
 
@@ -85,17 +85,17 @@ Merge commits diff against their first parent. Images diff visually rather than 
 
 ### Commit detail
 
-Author and committer are shown separately when they differ — including the dates, which is the bit most tools hide. The changed-file list toggles between a flat path list and a directory tree.
+Author and committer are shown separately when they differ — including the dates, which is the bit most tools hide. The changed-file list toggles between a flat path list and a directory tree. The message of the checked-out commit (an amend) or of a stash (a retitle) can be edited in place.
 
 ![commit detail panel showing author, committer and changed files](docs/commit-detail.png)
 
 ### Search
 
-<kbd>⌘</kbd><kbd>F</kbd> opens a find bar that filters the rows already loaded, as you type — matching commit message, author name, email, hash prefix, or ref name. That costs no request and can't go stale when the graph refreshes underneath you. <kbd>↵</kbd> and <kbd>⇧</kbd><kbd>↵</kbd> walk the matches, wrapping at the ends the way a find bar should.
+<kbd>⌘</kbd><kbd>F</kbd> (or the magnifier in the toolbar) opens a find bar under the toolbar that filters the rows already loaded, as you type — matching commit message, author name, email, hash prefix, or ref name. That costs no request and can't go stale when the graph refreshes underneath you. <kbd>↵</kbd> and <kbd>⇧</kbd><kbd>↵</kbd> walk the matches, wrapping at the ends the way a find bar should, and <kbd>Esc</kbd> closes it. Hits are highlighted in each row; a commit that matched on something its row doesn't show, like the author, says so.
 
-![the find bar over the graph, showing a match counter and the current match selected](docs/search.png)
+![the find bar docked under the toolbar, with "renderer" highlighted in four commits, the first selected, and a "1 of 4" counter](docs/search.png)
 
-If what you want is further back than the rows you've loaded, the globe button re-runs the same query as a full-history `git log` search. Because git ANDs its commit-limiting options, "message OR author OR hash" is three searches unioned into one date-ordered list, capped at 500 results — the counter shows `12 of 340 · all`, and `340+` when the cap truncated it. A match below the loaded window pulls the graph down to it.
+If what you want is further back than the rows you've loaded, switch the bar from **Latest N** to **All history**: the same query becomes a full-history `git log` search over the whole message, body included. Because git ANDs its commit-limiting options, "message OR author OR hash" is three searches unioned into one date-ordered list, capped at 500 results — the counter shows `340+` when the cap truncated it. A match below the loaded window pulls the graph down to it.
 
 ### A real shell, in the repo
 
@@ -107,12 +107,16 @@ If what you want is further back than the rows you've loaded, the globe button r
 
 megit started as a viewer, but the common operations are here:
 
-- **Toolbar** — pull (fast-forward only), push, create branch, stash all, pop latest stash, undo last commit (soft reset, keeps changes staged), open the repo in your editor
-- **Ref chips** — checkout, create branch here, rename, delete, set upstream, merge, rebase, delete tag, copy name, copy GitHub link
-- **Commit rows** — checkout, cherry-pick, revert, reset (soft / mixed / hard), copy hash, copy GitHub link
+- **Toolbar** — pull (fast-forward only), push ("Publish branch" when there's no upstream yet; force push, with or without lease, once the branch has diverged), create branch, stash all, pop latest stash, undo last commit (soft reset, keeps changes staged), open the repo in your editor
+- **Ref chips** — checkout, pull, push, create branch here, rename, delete, set upstream, merge, rebase, delete tag, copy name, copy GitHub link
+- **Commit rows** — checkout, cherry-pick, revert, create branch or tag here, reset (soft / mixed / hard), copy hash, copy GitHub link
 - **Files** — stage, unstage, discard, commit, amend the last commit (message, staged changes, or both)
 
 Checkout auto-stashes a dirty worktree first. Destructive items are marked as such and are hidden where they'd be meaningless.
+
+When a merge, rebase, cherry-pick or revert stops on conflicts, a banner offers Continue and Abort, and each conflicted file opens in a resolver: pick ours, theirs or both per conflict block, or keep one side of a file that can't be merged line by line.
+
+![a merge stopped on conflicts: the banner with Abort and Continue, and the resolver showing two conflict blocks in src/renderer.ts, each with Use ours, Use theirs and Use both](docs/conflict.png)
 
 ### Auto-refresh
 
@@ -122,12 +126,13 @@ Auto-refresh only ever reads local git, so commits pushed by someone else stay i
 
 ### Settings
 
-The cog at the right end of the tab bar opens font (bundled Ubuntu Mono, your system
-monospace, or your system UI face), text size in four steps from 80% to 140%, the theme, the default diff
-view, how many commits each graph request loads (100–1000, default 150), and a toggle for
-author avatars — off stops the GitHub and Gravatar lookups megit otherwise makes per commit
-author, and the editor command the toolbar's editor button runs (default `code`). The same dialog lists every keyboard shortcut below, and the two mouse gestures:
-double-click a branch chip to check it out, right-click a row for its actions.
+The cog at the right end of the tab bar opens Settings:
+
+- **Appearance** — theme (including its schedule), text size in four steps from 80% to 140%, and font (bundled Ubuntu Mono, your system monospace, or your system UI face)
+- **History** — author avatars (off stops the GitHub and Gravatar lookups megit otherwise makes per author) and how many commits each load fetches (100–1000, default 150)
+- **Editor and diff** — the command the toolbar's editor button runs (default `code`) and the default diff view
+
+**Keyboard and mouse** lists every shortcut below, and the two mouse gestures: double-click a branch chip to check it out, right-click a row for its actions.
 
 ### Keyboard
 
@@ -144,6 +149,8 @@ double-click a branch chip to check it out, right-click a row for its actions.
 | <kbd>⌘</kbd><kbd>↵</kbd>                                 | commit                             |
 | <kbd>Esc</kbd>                                           | close search or menu / cancel edit |
 
+On Windows and Linux, <kbd>⌘</kbd> is <kbd>Ctrl</kbd> — except <kbd>⌘</kbd><kbd>K</kbd> and <kbd>⌘</kbd><kbd>D</kbd> in the terminal, which stay on the Meta key so <kbd>Ctrl</kbd><kbd>K</kbd> and <kbd>Ctrl</kbd><kbd>D</kbd> reach your shell.
+
 ## Platform support
 
 | Platform             | Status                                             |
@@ -158,7 +165,7 @@ On Windows, the watcher integration tests crash the test worker outright, so the
 
 ## Configuration
 
-The list of open repositories lives in `~/.config/megit/config.json`. Repositories are only reachable through the API if they are registered there, so pointing megit at a repo is always an explicit act.
+The **+** in the tab bar opens Add project: browse to a folder or pick a recent one. The list of open and recent repositories lives in `~/.config/megit/config.json`. Repositories are only reachable through the API if they are registered there, so pointing megit at a repo is always an explicit act.
 
 ## Development
 

@@ -11,7 +11,7 @@ import SearchBar from './SearchBar'
 import type { OpKind } from '../server/operation.ts'
 import type { Worktree } from '../server/worktrees.ts'
 import WorktreeStrip from './WorktreeStrip'
-import { label, matchLocal, stepMatch } from './search'
+import { matchLocal, searchStatus, startSearch, stepMatch, type Scope } from './search'
 import { toastErr } from './Toast'
 import { getSettings, useSetting } from './settingsStore'
 import { tilde } from './paths'
@@ -93,15 +93,31 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
   const [searchSeq, setSearchSeq] = useState(0)
   const [query, setQuery] = useState('')
   const [cur, setCur] = useState(-1)
-  // null = local scope. Set by the deep button only, cleared by the next keystroke.
-  const [deep, setDeep] = useState<{ matches: string[]; truncated: boolean } | null>(null)
+  // Kept across close/open: which history to search is a preference, not per-query.
+  const [scope, setScope] = useState<Scope>('latest')
+  // The last all-history answer, tagged with the query it answers: a result for
+  // anything but the current query is pending, not stale-but-shown.
+  const [deep, setDeep] = useState<{ q: string; matches: string[]; truncated: boolean } | null>(null)
+  // where focus was when the bar opened, so Esc can hand it back
+  const returnFocus = useRef<HTMLElement | null>(null)
   // declared up here, not beside the other search callbacks: the keydown effect below
-  // closes on it, and that effect is defined before them
+  // closes on them, and that effect is defined before them
+  const openSearch = useCallback(() => {
+    setSearchSeq(s => {
+      if (s === 0) returnFocus.current = document.activeElement as HTMLElement | null
+      return s + 1
+    })
+  }, [])
   const closeSearch = useCallback(() => {
     setSearchSeq(0)
     setQuery('')
     setDeep(null)
     setCur(-1)
+    const el = returnFocus.current
+    returnFocus.current = null
+    if (el?.isConnected && el !== document.body) el.focus()
+    // nothing to return to: blur the closing input so the graph owns the arrow keys again
+    else (document.activeElement as HTMLElement | null)?.blur()
   }, [])
 
   // One page: the client's paging step, and the limit every /api/graph request
@@ -314,7 +330,7 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
       }
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.code === 'KeyF') {
         e.preventDefault() // and keep the browser's own find bar shut
-        setSearchSeq(s => s + 1)
+        openSearch()
       }
       // on the window, not the input: Esc has to close the bar even after focus moved
       // to a row or the commit panel
@@ -322,7 +338,7 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [refresh, toggleTerm, searchSeq, closeSearch])
+  }, [refresh, toggleTerm, searchSeq, openSearch, closeSearch])
 
   // pointer capture keeps drag events on the splitter — no window listeners to clean up
   const onSplitDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -372,7 +388,15 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
   // The default search scope. Derived, not stored: an SSE refresh replaces `commits` and
   // this recomputes, so the count can't drift and a rebased-away hash can't go stale.
   const localMatches = useMemo(() => matchLocal(commits, query), [commits, query])
-  const matches = deep?.matches ?? localMatches
+  const deepNow = scope === 'all' && !!query.trim() && deep?.q === query ? deep : null
+  const pending = scope === 'all' && !!query.trim() && !deepNow
+  // while all-history is in flight, the local hits stand in — they are what "so far" counts
+  const matches = deepNow?.matches ?? localMatches
+  const hits = useMemo(() => new Set(matches), [matches])
+  const search = useMemo(
+    () => (searchSeq > 0 && query.trim() ? { q: query, hits, deep: !!deepNow } : null),
+    [searchSeq, query, hits, deepNow],
+  )
 
   // Selecting the match is the whole highlight: GraphView already styles .row.selected
   // and scrolls it into view, so there is nothing to add there. `list` is a parameter
@@ -413,20 +437,31 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
 
   const onQuery = useCallback((v: string) => {
     setQuery(v)
-    setDeep(null) // a new query is a local query again
     // matchLocal runs twice per keystroke (here and in the memo) — it's a lowercase +
     // includes over the loaded rows, and this way the jump needs no effect to chase state
     jumpTo(matchLocal(commits, v), 0)
   }, [commits, jumpTo])
 
-  // One shot, not a mode: the only thing in this feature that spends a git process, and
-  // it spends it because the user asked.
-  const runDeep = useCallback(() => {
-    if (!query.trim()) return
-    api<{ matches: string[]; truncated: boolean }>(`/api/search?${q}&q=${encodeURIComponent(query)}`)
-      .then(r => { setDeep(r); jumpTo(r.matches, 0) })
-      .catch(e => toastErr(e.message))
-  }, [q, query, jumpTo])
+  // All history: the only part of search that spends git processes (three per query),
+  // so it waits for typing to pause, and every newer query or a scope switch aborts the
+  // one in flight — startSearch drops a late answer to an outdated query.
+  const jumpRef = useRef(jumpTo)
+  jumpRef.current = jumpTo
+  const searchOpen = searchSeq > 0 // a dep that ignores each re-focusing ⌘F
+  useEffect(() => {
+    if (scope !== 'all' || !query.trim() || !searchOpen) return
+    return startSearch(
+      signal => api<{ matches: string[]; truncated: boolean }>(`/api/search?${q}&q=${encodeURIComponent(query)}`, { signal }),
+      r => { setDeep({ q: query, ...r }); jumpRef.current(r.matches, 0) },
+      e => toastErr(e.message),
+    )
+  }, [scope, query, q, searchOpen])
+
+  const onScope = useCallback((s: Scope) => {
+    setScope(s)
+    // back to the loaded rows: land on the first local match, as typing would
+    if (s === 'latest') jumpTo(localMatches, 0)
+  }, [jumpTo, localMatches])
 
   if (error) {
     return (
@@ -473,6 +508,18 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
         </div>
         <div className="tb-right">
           {/* theme (and its schedule note) before the terminal, as in the design */}
+          <button
+            className={`search-btn${searchSeq > 0 ? ' active' : ''}`}
+            onClick={() => (searchSeq > 0 ? closeSearch() : openSearch())}
+            title="Search commits (⌘F)"
+            aria-label="Search commits"
+            aria-expanded={searchSeq > 0}
+          >
+            <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <circle cx="7" cy="7" r="4.5" />
+              <path d="M10.5 10.5L14 14" />
+            </svg>
+          </button>
           <ThemeSwitch />
           {hasTerminal && (
             <button
@@ -489,6 +536,21 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
           )}
         </div>
       </div>
+      {searchSeq > 0 && (
+        <SearchBar
+          seq={searchSeq}
+          value={query}
+          status={searchStatus(query, cur, matches.length, { pending, truncated: deepNow?.truncated })}
+          canStep={matches.length > 0}
+          scope={scope}
+          loaded={commits.length}
+          onChange={onQuery}
+          onScope={onScope}
+          onPrev={() => jumpTo(matches, stepMatch(matches.length, cur, -1))}
+          onNext={() => jumpTo(matches, stepMatch(matches.length, cur, 1))}
+          onClose={closeSearch}
+        />
+      )}
       {operation && (
         <ConflictBanner op={operation} conflicts={conflicts} busy={busy} onAbort={onAbort} onContinue={() => conflictPost('continue')} />
       )}
@@ -497,20 +559,7 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
       <WorktreeStrip repo={repo} worktrees={worktrees} home={home} onOpen={onOpen} onBusy={spinWhile} onRemoved={loadWorktrees} />
       <div className="panes" style={{ '--graph-w': selection ? `${graphPct}%` : '100%' } as CSSProperties}>
         <div className={busy ? 'graph-pane busy' : 'graph-pane'} style={{ '--refs-w': `${refsW}px`, '--graph-col-w': `${graphColW}px` } as CSSProperties}>
-          <GraphView repo={repo} commits={commits} status={status} remotes={remotes} tracking={tracking} onLanes={setLanes} stashes={stashes} githubUrl={githubUrl} selection={selection} onSelect={setSelection} onLoadMore={loadMore} hasMore={hasMore} onBusy={spinWhile} held={held} home={home} onOpen={openWt} />
-          {searchSeq > 0 && (
-            <SearchBar
-              seq={searchSeq}
-              value={query}
-              count={label(cur, matches.length, { truncated: deep?.truncated, deep: !!deep })}
-              deep={!!deep}
-              onChange={onQuery}
-              onDeep={runDeep}
-              onPrev={() => jumpTo(matches, stepMatch(matches.length, cur, -1))}
-              onNext={() => jumpTo(matches, stepMatch(matches.length, cur, 1))}
-              onClose={closeSearch}
-            />
-          )}
+          <GraphView repo={repo} commits={commits} status={status} remotes={remotes} tracking={tracking} onLanes={setLanes} stashes={stashes} githubUrl={githubUrl} selection={selection} onSelect={setSelection} onLoadMore={loadMore} hasMore={hasMore} onBusy={spinWhile} held={held} home={home} onOpen={openWt} search={search} />
           <div className="col-splitter" style={{ left: refsW + 9 }} onPointerDown={onSplitDown} onPointerMove={onRefsMove} />
           <div className="col-splitter" style={{ left: refsW + graphColW + 17 }} onPointerDown={onSplitDown} onPointerMove={onGraphColMove} />
           {file && selection && (() => {

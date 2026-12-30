@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { matchLocal, stepMatch, label, type SearchRow } from './search'
+import { describe, it, expect, vi } from 'vitest'
+import { matchLocal, stepMatch, searchStatus, splitMatch, matchReason, startSearch, type SearchRow } from './search'
 
 const row = (over: Partial<SearchRow>): SearchRow =>
   ({ hash: 'aaaaaaa1', author: 'Ada', email: 'ada@x.dev', refs: [], subject: 'init', ...over })
@@ -62,18 +62,129 @@ describe('stepMatch', () => {
   })
 })
 
-describe('label', () => {
-  it('counts from one', () => {
-    expect(label(0, 4)).toBe('1 of 4')
-    expect(label(3, 4)).toBe('4 of 4')
+describe('searchStatus', () => {
+  it('is empty with no query, even with stale counts', () => {
+    expect(searchStatus('', 0, 3)).toBe('')
+    expect(searchStatus('   ', -1, 0)).toBe('')
   })
 
-  it('says so when there is nothing', () => {
-    expect(label(-1, 0)).toBe('No results')
+  it('counts from one when there are matches', () => {
+    expect(searchStatus('fix', 2, 7)).toBe('3 of 7')
+    expect(searchStatus('fix', 6, 7)).toBe('7 of 7')
   })
 
-  it('marks a truncated server result and the wider scope', () => {
-    expect(label(0, 500, { truncated: true })).toBe('1 of 500+')
-    expect(label(0, 37, { deep: true })).toBe('1 of 37 · all')
+  it('says "No matches" otherwise', () => {
+    expect(searchStatus('tooltpi', -1, 0)).toBe('No matches')
+  })
+
+  it('reports progress while an all-history search runs', () => {
+    expect(searchStatus('fix', 0, 7, { pending: true })).toBe('Searching… 7 so far')
+    expect(searchStatus('fix', -1, 0, { pending: true })).toBe('Searching… 0 so far')
+  })
+
+  it('marks a truncated server result', () => {
+    expect(searchStatus('a', 0, 500, { truncated: true })).toBe('1 of 500+')
+  })
+})
+
+describe('stepping through matches', () => {
+  it('walks forward through every match and wraps, with the status following', () => {
+    const seen: string[] = []
+    let cur = -1
+    for (let i = 0; i < 4; i++) {
+      cur = stepMatch(3, cur, 1)
+      seen.push(searchStatus('q', cur, 3))
+    }
+    expect(seen).toEqual(['1 of 3', '2 of 3', '3 of 3', '1 of 3'])
+  })
+
+  it('walks backward and wraps', () => {
+    expect(searchStatus('q', stepMatch(3, 0, -1), 3)).toBe('3 of 3')
+  })
+})
+
+describe('splitMatch', () => {
+  it('splits around the first hit, keeping the original case', () => {
+    expect(splitMatch('Fix Tooltip text', 'tooltip')).toEqual(['Fix ', 'Tooltip', ' text'])
+  })
+
+  it('returns null without a hit or a query', () => {
+    expect(splitMatch('bump deps', 'lanes')).toBeNull()
+    expect(splitMatch('bump deps', ' ')).toBeNull()
+  })
+})
+
+describe('matchReason', () => {
+  const c = row({ hash: 'abc1234', subject: 'fix lanes', author: 'Grace Hopper', email: 'grace@navy.mil', refs: ['main'] })
+
+  it('says nothing when the row already shows the hit', () => {
+    expect(matchReason(c, 'lanes', true)).toBeNull()
+    expect(matchReason(c, 'abc1', true)).toBeNull()
+    expect(matchReason(c, 'main', true)).toBeNull()
+  })
+
+  it('names the author or email when that is what matched', () => {
+    expect(matchReason(c, 'hopper', false)).toBe('author: Grace Hopper')
+    expect(matchReason(c, 'navy', false)).toBe('email: grace@navy.mil')
+  })
+
+  it('falls back to the message body only for all-history results', () => {
+    expect(matchReason(c, 'regression', true)).toBe('in message body')
+    expect(matchReason(c, 'regression', false)).toBeNull()
+  })
+})
+
+describe('startSearch', () => {
+  it('drops the answer to an outdated query', async () => {
+    vi.useFakeTimers()
+    try {
+      const resolvers: ((v: string) => void)[] = []
+      const run = () => new Promise<string>(res => { resolvers.push(res) })
+      const done = vi.fn()
+      const cancelOld = startSearch(run, done, () => {}, 250)
+      await vi.advanceTimersByTimeAsync(250) // old request in flight
+      cancelOld() // the query changed
+      startSearch(run, done, () => {}, 250)
+      await vi.advanceTimersByTimeAsync(250)
+      resolvers[1]('new')
+      resolvers[0]('old') // the slow, outdated answer lands last
+      await vi.runAllTimersAsync()
+      expect(done.mock.calls).toEqual([['new']])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('aborts the in-flight request and never starts a debounced one', async () => {
+    vi.useFakeTimers()
+    try {
+      let signal: AbortSignal | undefined
+      const run = vi.fn((s: AbortSignal) => { signal = s; return new Promise<never>(() => {}) })
+      const cancelEarly = startSearch(run, () => {}, () => {}, 250)
+      cancelEarly() // typed again before the debounce fired
+      await vi.advanceTimersByTimeAsync(500)
+      expect(run).not.toHaveBeenCalled()
+
+      const cancel = startSearch(run, () => {}, () => {}, 250)
+      await vi.advanceTimersByTimeAsync(250)
+      cancel()
+      expect(signal?.aborted).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('silences the error from an aborted request', async () => {
+    vi.useFakeTimers()
+    try {
+      const onError = vi.fn()
+      const cancel = startSearch(s => new Promise((_, rej) => s.addEventListener('abort', () => rej(new Error('aborted')))), () => {}, onError, 0)
+      await vi.advanceTimersByTimeAsync(0)
+      cancel()
+      await vi.runAllTimersAsync()
+      expect(onError).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

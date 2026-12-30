@@ -10,6 +10,22 @@ bundled UI and may change in any release.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-30
+
+### Added
+
+- **Search button** in the toolbar, next to the theme button (⌘F still works).
+
+### Changed
+
+- **Search bar** is a row under the toolbar instead of floating over the graph, and opening it
+  no longer moves the list. Matching text is highlighted in each row.
+- **"Latest N commits" / "All history"** replaces the globe button and stays chosen while you
+  type; All history searches as you type and cancels outdated searches.
+- **Search status** reads "3 of 7", "No matches" or "Searching… 7 so far", and is announced to
+  screen readers. Esc closes the bar and returns focus to where it was.
+- **Why it matched.** A commit found by its author, email or message body says so in its row.
+
 ## [1.2.0] - 2026-12-29
 
 ### Added

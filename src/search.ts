@@ -45,7 +45,53 @@ export function stepMatch(len: number, cur: number, dir: 1 | -1): number {
   return (cur + dir + len) % len
 }
 
-export const label = (cur: number, len: number, opts: { truncated?: boolean; deep?: boolean } = {}) =>
-  len === 0
-    ? 'No results'
-    : `${cur + 1} of ${len}${opts.truncated ? '+' : ''}${opts.deep ? ' · all' : ''}`
+export type Scope = 'latest' | 'all'
+
+/**
+ * The bar's status line. Empty until something is typed, so opening the bar says
+ * nothing; while an all-history search runs, the local hits stand in for "so far".
+ */
+export function searchStatus(q: string, cur: number, len: number, opts: { pending?: boolean; truncated?: boolean } = {}): string {
+  if (!q.trim()) return ''
+  if (opts.pending) return `Searching… ${len} so far`
+  if (len === 0) return 'No matches'
+  return `${Math.max(cur, 0) + 1} of ${len}${opts.truncated ? '+' : ''}`
+}
+
+/** [before, hit, after] around the first case-insensitive hit, or null. */
+export function splitMatch(text: string, q: string): [string, string, string] | null {
+  const needle = q.trim().toLowerCase()
+  const k = needle ? text.toLowerCase().indexOf(needle) : -1
+  return k < 0 ? null : [text.slice(0, k), text.slice(k, k + needle.length), text.slice(k + needle.length)]
+}
+
+/**
+ * Why a matching row matched, when the row itself doesn't show it: subject, hash and
+ * refs are on screen, author and email aren't. `deep` rows that explain themselves by
+ * none of the loaded fields can only have hit the message body — `/api/search` greps
+ * the whole message, and that's the one field a loaded row doesn't carry.
+ */
+export function matchReason(c: SearchRow, q: string, deep: boolean): string | null {
+  const needle = q.trim().toLowerCase()
+  if (!needle) return null
+  if (c.subject.toLowerCase().includes(needle) || c.hash.startsWith(needle) || c.refs.some(r => r.toLowerCase().includes(needle))) return null
+  if (c.author.toLowerCase().includes(needle)) return `author: ${c.author}`
+  if (c.email.toLowerCase().includes(needle)) return `email: ${c.email}`
+  return deep ? 'in message body' : null
+}
+
+/**
+ * Runs `run` after `delay` ms. The returned cancel clears the timer, aborts the
+ * request and silences its result, so a slow answer to an old query can never land
+ * on top of a newer one. Made for a React effect: return it as the cleanup.
+ */
+export function startSearch<T>(run: (signal: AbortSignal) => Promise<T>, onDone: (r: T) => void, onError: (e: Error) => void, delay = 250): () => void {
+  const ctl = new AbortController()
+  const t = setTimeout(() => {
+    run(ctl.signal).then(
+      r => { if (!ctl.signal.aborted) onDone(r) },
+      (e: Error) => { if (!ctl.signal.aborted) onError(e) },
+    )
+  }, delay)
+  return () => { clearTimeout(t); ctl.abort() }
+}

@@ -10,6 +10,7 @@ import type { Selection } from './RepoView'
 import { toastErr } from './Toast'
 import { useAvatar, initials } from './avatar'
 import { tilde } from './paths'
+import { matchReason, splitMatch } from './search'
 
 const ROW = 28
 export const COL = 18
@@ -178,7 +179,13 @@ const fmtDate = (unix: number) => {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) })
 }
 
-function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect, dashes, trail, onCheckout, onChipMenu, onRowMenu, held, home, onOpen }: {
+function Highlight({ text, q }: { text: string; q?: string }) {
+  const parts = q ? splitMatch(text, q) : null
+  if (!parts) return text
+  return <>{parts[0]}<mark className="hit">{parts[1]}</mark>{parts[2]}</>
+}
+
+function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect, dashes, trail, onCheckout, onChipMenu, onRowMenu, held, home, onOpen, hit }: {
   repo: string
   c: Commit
   row: LaneRow
@@ -195,11 +202,13 @@ function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect,
   held: Map<string, string>
   home: string
   onOpen: (path: string) => void
+  hit: { q: string; deep: boolean } | null // set only on rows that match the open search
 }) {
   const isMerge = c.parents.length > 1
   const avatarUrl = useAvatar(repo, isMerge ? null : c.email)
   const chips = useMemo(() => parseRefs(c.refs, remotes), [c.refs, remotes])
   const isHead = chips.some(ch => ch.head)
+  const why = hit && matchReason(c, hit.q, hit.deep)
   return (
     <div className={`row${isMerge ? ' merge' : ''}${selected ? ' selected' : ''}`} aria-current={selected || undefined} onClick={onSelect} onContextMenu={e => onRowMenu(e, c.hash)}>
       <span className="refs" onClick={e => e.stopPropagation()} onContextMenu={inert}>
@@ -264,7 +273,8 @@ function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect,
       <span className="graph-col">
         <GraphCell row={row} width={width} avatarUrl={avatarUrl} label={isMerge ? null : initials(c.author)} clipId={`av-${c.hash.slice(0, 12)}`} dashes={dashes} trail={trail} tooltip={c.author} />
       </span>
-      <span className="subject" title={c.subject}>{c.subject}</span>
+      <span className="subject" title={c.subject}><Highlight text={c.subject} q={hit?.q} /></span>
+      {why && <span className="match-why" title={why}>{why}</span>}
       <span className="date">{fmtDate(c.date)}</span>
       <span className="hash">{c.hash.slice(0, 7)}</span>
     </div>
@@ -317,7 +327,7 @@ function StashRow({ s, lane, passRow, width, dashes, trailLane, selected, onSele
   )
 }
 
-function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes, githubUrl, selection, onSelect, onLoadMore, hasMore, onBusy, held, home, onOpen }: {
+function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes, githubUrl, selection, onSelect, onLoadMore, hasMore, onBusy, held, home, onOpen, search }: {
   repo: string
   commits: Commit[]
   status: StatusEntry[]
@@ -334,6 +344,7 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   held: Map<string, string> // branch → path, for worktrees other than this one
   home: string
   onOpen: (path: string) => void
+  search: { q: string; hits: Set<string>; deep: boolean } | null
 }) {
   const headIdx = useMemo(() => commits.findIndex(c => c.refs.some(r => r === 'HEAD' || r.startsWith('HEAD -> '))), [commits])
   const headHash = headIdx >= 0 ? commits[headIdx].hash : undefined
@@ -625,6 +636,7 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
               held={held}
               home={home}
               onOpen={onOpen}
+              hit={search?.hits.has(c.hash) ? search : null}
             />
           </Fragment>
         )
