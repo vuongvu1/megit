@@ -91,11 +91,11 @@ Author and committer are shown separately when they differ — including the dat
 
 ### Search
 
-<kbd>⌘</kbd><kbd>F</kbd> opens a find bar that filters the rows already loaded, as you type — matching commit message, author name, email, hash prefix, or ref name. That costs no request and can't go stale when the graph refreshes underneath you. <kbd>↵</kbd> and <kbd>⇧</kbd><kbd>↵</kbd> walk the matches, wrapping at the ends the way a find bar should.
+<kbd>⌘</kbd><kbd>F</kbd> (or the magnifier in the toolbar) opens a find bar under the toolbar that filters the rows already loaded, as you type — matching commit message, author name, email, hash prefix, or ref name. That costs no request and can't go stale when the graph refreshes underneath you. <kbd>↵</kbd> and <kbd>⇧</kbd><kbd>↵</kbd> walk the matches, wrapping at the ends the way a find bar should, and <kbd>Esc</kbd> closes it. Hits are highlighted in each row; a commit that matched on something its row doesn't show, like the author, says so.
 
-![the find bar over the graph, showing a match counter and the current match selected](docs/search.png)
+![the find bar docked under the toolbar, with "renderer" highlighted in four commits, the first selected, and a "1 of 4" counter](docs/search.png)
 
-If what you want is further back than the rows you've loaded, the globe button re-runs the same query as a full-history `git log` search. Because git ANDs its commit-limiting options, "message OR author OR hash" is three searches unioned into one date-ordered list, capped at 500 results — the counter shows `12 of 340 · all`, and `340+` when the cap truncated it. A match below the loaded window pulls the graph down to it.
+If what you want is further back than the rows you've loaded, switch the bar from **Latest N** to **All history**: the same query becomes a full-history `git log` search over the whole message, body included. Because git ANDs its commit-limiting options, "message OR author OR hash" is three searches unioned into one date-ordered list, capped at 500 results — the counter shows `340+` when the cap truncated it. A match below the loaded window pulls the graph down to it.
 
 ### A real shell, in the repo
 
