@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
-import { useTheme } from './theme'
+import { usePalette, useTheme } from './theme'
 import { getSettings, subscribe } from './settingsStore'
 import { DEFAULT_STACK, fontStack } from './settings'
 
@@ -47,6 +47,7 @@ function TermPane({ repo, pane, closable, onExit, onSplit }: {
   const termRef = useRef<Terminal | null>(null)
   const killRef = useRef<() => void>(() => {})
   const theme = useTheme()
+  const palette = usePalette()
 
   // the effect owns the socket and must not re-run when a callback identity changes —
   // that would kill and respawn the shell on every parent render
@@ -133,7 +134,7 @@ function TermPane({ repo, pane, closable, onExit, onSplit }: {
 
   useEffect(() => {
     if (termRef.current) termRef.current.options.theme = xtermTheme()
-  }, [theme])
+  }, [theme, palette])
 
   return (
     <div className="term-pane">

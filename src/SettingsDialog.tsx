@@ -3,7 +3,7 @@ import Dialog from './Dialog'
 import { CheckIcon, COL, GraphCell, LocalIcon, TagIcon, color } from './GraphView'
 import { activeTrail, layout } from './lanes'
 import { getSettings, useSettings, setSetting } from './settingsStore'
-import { DEFAULTS, PAGE_SIZES, THEME_MODES, ZOOM_PRESETS, isTime, lightSpans, nearestPreset } from './settings'
+import { DARK_PALETTES, DEFAULTS, LIGHT_PALETTES, PAGE_SIZES, THEME_MODES, ZOOM_PRESETS, isTime, lightSpans, nearestPreset } from './settings'
 import { GROUPS, SHORTCUTS, renderKeys } from './shortcuts'
 
 // navigator.platform is deprecated but still the only synchronous way to tell;
@@ -130,6 +130,10 @@ function Seg<T extends string>({ id, options, value, onPick, className = '' }: {
   )
 }
 
+const PALETTE_NAMES: Record<string, string> = { default: 'megit', nord: 'Nord', 'catppuccin-mocha': 'Catppuccin Mocha', 'catppuccin-latte': 'Catppuccin Latte',
+  dracula: 'Dracula', 'tokyo-night': 'Tokyo Night', 'gruvbox-dark': 'Gruvbox Dark', 'solarized-dark': 'Solarized Dark',
+  'gruvbox-light': 'Gruvbox Light', 'solarized-light': 'Solarized Light' }
+
 const Row = ({ title, help, children }: { title: ReactNode; help?: ReactNode; children: ReactNode }) => (
   <div className="settings-row">
     <div className="settings-text">
@@ -150,6 +154,21 @@ function Appearance() {
           options={THEME_MODES.map(m => ({ id: m, label: m[0].toUpperCase() + m.slice(1) }))} />
       </Row>
       {s.theme === 'schedule' && <LightHours />}
+      {/* only the sides the mode can show: System and Schedule use both */}
+      {s.theme !== 'light' && (
+        <Row title={<label htmlFor="set-dark-pal">Dark palette</label>}>
+          <select id="set-dark-pal" value={s.darkPalette} onChange={e => setSetting('darkPalette', e.target.value as typeof s.darkPalette)}>
+            {DARK_PALETTES.map(p => <option key={p} value={p}>{PALETTE_NAMES[p]}</option>)}
+          </select>
+        </Row>
+      )}
+      {s.theme !== 'dark' && (
+        <Row title={<label htmlFor="set-light-pal">Light palette</label>}>
+          <select id="set-light-pal" value={s.lightPalette} onChange={e => setSetting('lightPalette', e.target.value as typeof s.lightPalette)}>
+            {LIGHT_PALETTES.map(p => <option key={p} value={p}>{PALETTE_NAMES[p]}</option>)}
+          </select>
+        </Row>
+      )}
       <Row title={<b id="set-size-l">Text size</b>}>
         <Seg id="set-size-l" className="zoom-presets" value={nearestPreset(s.zoom).id}
           onPick={id => setSetting('zoom', ZOOM_PRESETS.find(p => p.id === id)!.zoom)}

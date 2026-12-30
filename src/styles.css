@@ -49,6 +49,16 @@
   --on-accent: #10213d;
   --mark: #6b5414; /* --mark-fg on it ≈ 7:1 */
   --mark-fg: #fff2c9;
+  --edge: #7c8594; /* control borders: --border is too faint for 3:1 */
+  --danger: #e06c75;
+  --added: #98c379;
+  --modified: #e5c07b;
+  --renamed: #61afef;
+  --worktree: #c8a6ff;
+  --worktree-active: #a371f7;
+  /* graph lanes, cycled by GraphView color() */
+  --lane-0: #61afef; --lane-1: #98c379; --lane-2: #e06c75; --lane-3: #c678dd;
+  --lane-4: #e5c07b; --lane-5: #56b6c2; --lane-6: #d19a66; --lane-7: #f47067;
 }
 :root[data-theme="light"] {
   --bg: #f6f8fa;
@@ -70,6 +80,127 @@
   --on-accent: #ffffff;
   --mark: #ffe08a; /* --mark-fg on it ≈ 13:1 */
   --mark-fg: #1f2328;
+  --edge: #808995;
+  --danger: #cf222e;
+  --added: #1a7f37;
+  --modified: #9a6700;
+  --renamed: #0969da;
+  --worktree: #8250df;
+  --worktree-active: #6f42c1;
+  --lane-0: #0969da; --lane-1: #1a7f37; --lane-2: #cf222e; --lane-3: #8250df;
+  --lane-4: #9a6700; --lane-5: #1b7c83; --lane-6: #bc4c00; --lane-7: #bf3989;
+}
+/* Palettes (Settings › Appearance): theme.ts sets data-palette to the current side's
+   pick, so each block overrides only the theme it belongs to. Every block defines
+   every colour above — themeTokens.test.ts checks. Derived shades (hover, selected,
+   head chip, highlight) are tints from each palette's own family. */
+:root[data-palette="nord"] {
+  --bg: #2e3440; --bg-panel: #333a47; --bg-tabbar: #242933; --bg-tab: #292e39;
+  --bg-hover: #3b4252; --bg-selected: #434c5e; --bg-wip: #343c3a; --border: #434c5e;
+  --fg: #eceff4; --fg-dim: #c0c8d6; --fg-faint: #7b88a1;
+  --head-bg: #3b4a3d; --head-bg-hover: #4a5d4c; --head-fg: #a3be8c;
+  --accent: #88c0d0; --behind: #ebcb8b; --on-accent: #2e3440;
+  --mark: #5e5434; --mark-fg: #f3e3b6; --edge: #616e88;
+  --danger: #bf616a; --added: #a3be8c; --modified: #ebcb8b; --renamed: #81a1c1;
+  --worktree: #c9a9c3; --worktree-active: #b48ead;
+  --lane-0: #88c0d0; --lane-1: #a3be8c; --lane-2: #bf616a; --lane-3: #b48ead;
+  --lane-4: #ebcb8b; --lane-5: #8fbcbb; --lane-6: #d08770; --lane-7: #5e81ac;
+}
+:root[data-palette="catppuccin-mocha"] {
+  --bg: #1e1e2e; --bg-panel: #232334; --bg-tabbar: #11111b; --bg-tab: #181825;
+  --bg-hover: #313244; --bg-selected: #3a3d5c; --bg-wip: #24282c; --border: #45475a;
+  --fg: #cdd6f4; --fg-dim: #a6adc8; --fg-faint: #7f849c;
+  --head-bg: #2c3b32; --head-bg-hover: #36503f; --head-fg: #a6e3a1;
+  --accent: #cba6f7; --behind: #fab387; --on-accent: #1e1e2e;
+  --mark: #5a4f37; --mark-fg: #f9e2af; --edge: #6c7086;
+  --danger: #f38ba8; --added: #a6e3a1; --modified: #f9e2af; --renamed: #89b4fa;
+  --worktree: #f5c2e7; --worktree-active: #cba6f7;
+  --lane-0: #89b4fa; --lane-1: #a6e3a1; --lane-2: #f38ba8; --lane-3: #cba6f7;
+  --lane-4: #f9e2af; --lane-5: #94e2d5; --lane-6: #fab387; --lane-7: #f5c2e7;
+}
+:root[data-palette="catppuccin-latte"] {
+  --bg: #e6e9ef; --bg-panel: #eff1f5; --bg-tabbar: #dce0e8; --bg-tab: #e6e9ef;
+  --bg-hover: #e1e4ea; --bg-selected: #ccd8f5; --bg-wip: #eaeee0; --border: #ccd0da;
+  --fg: #4c4f69; --fg-dim: #5c5f77; --fg-faint: #8c8fa1;
+  --head-bg: #d5ecd0; --head-bg-hover: #bfe2b8; --head-fg: #2f7a1f;
+  --accent: #1e66f5; --behind: #b35c0a; --on-accent: #ffffff;
+  --mark: #f5dca6; --mark-fg: #4c4f69; --edge: #8c8fa1;
+  --danger: #d20f39; --added: #40a02b; --modified: #c06d0f; --renamed: #1e66f5;
+  --worktree: #8839ef; --worktree-active: #6c2bd9;
+  --lane-0: #1e66f5; --lane-1: #40a02b; --lane-2: #d20f39; --lane-3: #8839ef;
+  --lane-4: #df8e1d; --lane-5: #179299; --lane-6: #fe640b; --lane-7: #ea76cb;
+}
+:root[data-palette="dracula"] {
+  --bg: #282a36; --bg-panel: #2c2e3b; --bg-tabbar: #21222c; --bg-tab: #1e1f29;
+  --bg-hover: #343746; --bg-selected: #44475a; --bg-wip: #2f3140; --border: #3a3c4e;
+  --fg: #f8f8f2; --fg-dim: #b6b9c9; --fg-faint: #6272a4;
+  --head-bg: #2b4436; --head-bg-hover: #355440; --head-fg: #50fa7b;
+  --accent: #bd93f9; --behind: #ffb86c; --on-accent: #282a36;
+  --mark: #5c5a26; --mark-fg: #f1fa8c; --edge: #6272a4;
+  --danger: #ff5555; --added: #50fa7b; --modified: #f1fa8c; --renamed: #8be9fd;
+  --worktree: #ff92df; --worktree-active: #ff79c6;
+  --lane-0: #bd93f9; --lane-1: #50fa7b; --lane-2: #ff79c6; --lane-3: #8be9fd;
+  --lane-4: #f1fa8c; --lane-5: #ffb86c; --lane-6: #ff5555; --lane-7: #6272a4;
+}
+:root[data-palette="tokyo-night"] {
+  --bg: #1a1b26; --bg-panel: #1e1f2b; --bg-tabbar: #16161e; --bg-tab: #1f2030;
+  --bg-hover: #24283b; --bg-selected: #283457; --bg-wip: #20222c; --border: #292e42;
+  --fg: #c0caf5; --fg-dim: #a9b1d6; --fg-faint: #565f89;
+  --head-bg: #233127; --head-bg-hover: #2d4232; --head-fg: #9ece6a;
+  --accent: #7aa2f7; --behind: #e0af68; --on-accent: #1a1b26;
+  --mark: #4a3d22; --mark-fg: #ffe6b8; --edge: #565f89;
+  --danger: #f7768e; --added: #9ece6a; --modified: #e0af68; --renamed: #7dcfff;
+  --worktree: #c9b0fa; --worktree-active: #bb9af7;
+  --lane-0: #7aa2f7; --lane-1: #9ece6a; --lane-2: #f7768e; --lane-3: #bb9af7;
+  --lane-4: #e0af68; --lane-5: #7dcfff; --lane-6: #ff9e64; --lane-7: #73daca;
+}
+:root[data-palette="gruvbox-dark"] {
+  --bg: #282828; --bg-panel: #2c2c2c; --bg-tabbar: #1d2021; --bg-tab: #232323;
+  --bg-hover: #32302f; --bg-selected: #504945; --bg-wip: #2f2e24; --border: #3c3836;
+  --fg: #ebdbb2; --fg-dim: #bdae93; --fg-faint: #928374;
+  --head-bg: #3a3d1f; --head-bg-hover: #4a4e26; --head-fg: #b8bb26;
+  --accent: #83a598; --behind: #fe8019; --on-accent: #1d2021;
+  --mark: #5c4a1a; --mark-fg: #fabd2f; --edge: #7c6f64;
+  --danger: #fb4934; --added: #b8bb26; --modified: #fabd2f; --renamed: #83a598;
+  --worktree: #e0a3b4; --worktree-active: #d3869b;
+  --lane-0: #83a598; --lane-1: #b8bb26; --lane-2: #fb4934; --lane-3: #d3869b;
+  --lane-4: #fabd2f; --lane-5: #8ec07c; --lane-6: #fe8019; --lane-7: #458588;
+}
+:root[data-palette="solarized-dark"] {
+  --bg: #002b36; --bg-panel: #022f3b; --bg-tabbar: #00212b; --bg-tab: #00262f;
+  --bg-hover: #073642; --bg-selected: #0b4352; --bg-wip: #0a3530; --border: #073642;
+  --fg: #93a1a1; --fg-dim: #839496; --fg-faint: #586e75;
+  --head-bg: #12402e; --head-bg-hover: #1a5039; --head-fg: #a7bd2a;
+  --accent: #268bd2; --behind: #b58900; --on-accent: #fdf6e3;
+  --mark: #5a4a00; --mark-fg: #eee8d5; --edge: #586e75;
+  --danger: #dc322f; --added: #859900; --modified: #b58900; --renamed: #268bd2;
+  --worktree: #8f93d6; --worktree-active: #6c71c4;
+  --lane-0: #268bd2; --lane-1: #859900; --lane-2: #dc322f; --lane-3: #6c71c4;
+  --lane-4: #b58900; --lane-5: #2aa198; --lane-6: #cb4b16; --lane-7: #d33682;
+}
+:root[data-palette="gruvbox-light"] {
+  --bg: #f2e5bc; --bg-panel: #fbf1c7; --bg-tabbar: #ebdbb2; --bg-tab: #f2e5bc;
+  --bg-hover: #efe0b5; --bg-selected: #d5c4a1; --bg-wip: #f2ecc5; --border: #d5c4a1;
+  --fg: #3c3836; --fg-dim: #665c54; --fg-faint: #928374;
+  --head-bg: #e3e5b8; --head-bg-hover: #d4d79c; --head-fg: #79740e;
+  --accent: #076678; --behind: #af3a03; --on-accent: #fbf1c7;
+  --mark: #fadb8a; --mark-fg: #3c3836; --edge: #928374;
+  --danger: #9d0006; --added: #79740e; --modified: #b57614; --renamed: #076678;
+  --worktree: #8f3f71; --worktree-active: #7a3260;
+  --lane-0: #076678; --lane-1: #79740e; --lane-2: #9d0006; --lane-3: #8f3f71;
+  --lane-4: #b57614; --lane-5: #427b58; --lane-6: #af3a03; --lane-7: #458588;
+}
+:root[data-palette="solarized-light"] {
+  --bg: #f5efdc; --bg-panel: #fdf6e3; --bg-tabbar: #eee8d5; --bg-tab: #f5efdc;
+  --bg-hover: #f0e9d4; --bg-selected: #e8e1cc; --bg-wip: #f4f0d8; --border: #e4ddc8;
+  --fg: #586e75; --fg-dim: #657b83; --fg-faint: #93a1a1;
+  --head-bg: #e6ebc4; --head-bg-hover: #d8e0a6; --head-fg: #5f6f00;
+  --accent: #268bd2; --behind: #cb4b16; --on-accent: #fdf6e3;
+  --mark: #f2dc8b; --mark-fg: #073642; --edge: #93a1a1;
+  --danger: #dc322f; --added: #859900; --modified: #b58900; --renamed: #268bd2;
+  --worktree: #6c71c4; --worktree-active: #5459b0;
+  --lane-0: #268bd2; --lane-1: #859900; --lane-2: #dc322f; --lane-3: #6c71c4;
+  --lane-4: #b58900; --lane-5: #2aa198; --lane-6: #cb4b16; --lane-7: #d33682;
 }
 
 * { box-sizing: border-box; }
@@ -85,12 +216,12 @@ button:hover { background: var(--border); }
 
 .app { display: flex; flex-direction: column; height: 100%; }
 .empty { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--fg-faint); }
-.error { color: #e06c75; padding: 8px; white-space: pre-wrap; }
+.error { color: var(--danger); padding: 8px; white-space: pre-wrap; }
 
 /* Above the .modal-backdrop (z-index 10) — a checkout started from a dialog can fail. */
 .toasts { position: fixed; bottom: 12px; right: 12px; z-index: 20; display: flex; flex-direction: column; gap: 6px; max-width: 380px; }
-.toast { padding: 8px 10px; border-radius: 6px; background: var(--bg-panel); border: 1px solid #e06c75; border-left-width: 3px; color: var(--fg); white-space: pre-wrap; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); animation: appear .15s ease-out; }
-.toast.info { border-color: #5a80b0; }
+.toast { padding: 8px 10px; border-radius: 6px; background: var(--bg-panel); border: 1px solid var(--danger); border-left-width: 3px; color: var(--fg); white-space: pre-wrap; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); animation: appear .15s ease-out; }
+.toast.info { border-color: var(--accent); }
 .toast button { margin-left: 10px; }
 
 .tabbar { display: flex; gap: 2px; background: var(--bg-tabbar); padding: 6px 6px 0; flex-shrink: 0; }
@@ -110,10 +241,8 @@ button:hover { background: var(--border); }
 .tab-name { display: flex; min-width: 0; white-space: pre; }
 .tab-head { overflow: hidden; text-overflow: ellipsis; }
 .tab.active { background: var(--bg-panel); }
-.tab.wt { color: #c8a6ff; }
-.tab.wt.active { color: #a371f7; }
-:root[data-theme="light"] .tab.wt { color: #8250df; }
-:root[data-theme="light"] .tab.wt.active { color: #6f42c1; }
+.tab.wt { color: var(--worktree); }
+.tab.wt.active { color: var(--worktree-active); }
 .gone-path { color: var(--fg-dim); margin-bottom: 8px; }
 .tab.dragging { opacity: 0.5; }
 /* -2px margin lets an 18px hit target sit inside the tab's 6px vertical padding without growing the tab. */
@@ -133,19 +262,16 @@ button:hover { background: var(--border); }
    small window or a high text size shrinks the dialog instead of clipping it.
    Percentages of the fixed, inset-0 backdrop rather than vh: viewport units are
    computed before :root's zoom is applied and then scaled by it, so 90vh would
-   overflow the screen at zoom 1.6. The backdrop is the right size at any zoom.
-   --edge is the control border colour: --border is too
-   faint for the 3:1 a control's outline needs. */
+   overflow the screen at zoom 1.6. The backdrop is the right size at any zoom. */
 .dialog {
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
   --t1: 13px; --t2: 14px; --t3: 15px; --t4: 18px;
-  --edge: #7c8594;
   width: 760px; max-width: 92%; height: 548px; max-height: 90%;
   display: flex; flex-direction: column; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px;
   overflow: hidden; container-type: inline-size;
   font-size: var(--t3); line-height: 20px; color-scheme: dark;
 }
-:root[data-theme="light"] .dialog { --edge: #808995; color-scheme: light; }
+:root[data-theme="light"] .dialog { color-scheme: light; }
 .dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dialog :is(h1, h2) { margin: 0; font-size: var(--t4); line-height: 24px; font-weight: 700; }
 
@@ -350,7 +476,7 @@ button:hover { background: var(--border); }
 /* .term-panel, not .terminal — xterm puts class "terminal" on its own root element */
 .term-panel { position: relative; height: 220px; flex-shrink: 0; display: flex; flex-direction: column; border-top: 1px solid var(--border); background: var(--bg); }
 .term-resizer { position: absolute; top: -3px; left: 0; right: 0; height: 6px; cursor: ns-resize; touch-action: none; z-index: 3; }
-.term-resizer:hover, .term-resizer:active { background: #5a80b0; }
+.term-resizer:hover, .term-resizer:active { background: var(--accent); }
 .term-head { display: flex; align-items: center; justify-content: space-between; padding: 3px 6px 3px 8px; flex-shrink: 0; }
 .term-title { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-dim); }
 .term-head-actions { display: inline-flex; align-items: center; gap: 2px; }
@@ -426,10 +552,8 @@ button:hover { background: var(--border); }
    selection change. Column widths only change when the user drags a splitter. */
 /* docked row under the toolbar (margin pulls it up to the toolbar's border). It only
    shrinks the graph's viewport from the top, so .graphview keeps its scrollTop and
-   the rows don't move when the bar opens or closes. --edge = the dialog's control
-   border (≥3:1 against the field in both themes). */
-.searchbar { --edge: #7c8594; display: flex; align-items: center; gap: 12px; flex-shrink: 0; height: 46px; margin: -6px 0 6px; padding: 0 10px 0 12px; background: var(--bg); border-bottom: 1px solid var(--border); }
-:root[data-theme="light"] .searchbar { --edge: #808995; }
+   the rows don't move when the bar opens or closes. */
+.searchbar { display: flex; align-items: center; gap: 12px; flex-shrink: 0; height: 46px; margin: -6px 0 6px; padding: 0 10px 0 12px; background: var(--bg); border-bottom: 1px solid var(--border); }
 .searchbar :focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .sb-field { flex: 0 1 400px; min-width: 180px; height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 10px; background: var(--bg-panel); color: var(--fg-dim); border: 1px solid var(--edge); border-radius: 7px; cursor: text; }
 .sb-field:focus-within { border-color: var(--accent); outline: 1px solid var(--accent); }
@@ -453,7 +577,7 @@ button:hover { background: var(--border); }
 mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
 .match-why { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; line-height: 18px; color: var(--fg-dim); }
 .splitter { width: 5px; flex-shrink: 0; cursor: col-resize; background: var(--border); background-clip: padding-box; border: 2px solid transparent; touch-action: none; }
-.splitter:hover, .splitter:active { background-color: #5a80b0; }
+.splitter:hover, .splitter:active { background-color: var(--accent); }
 /* scroll-margin-top = row height: arrow-key navigation scrolls a row into view, and
    without it the sticky WIP row covers whatever lands at the top edge */
 .row { position: relative; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; cursor: pointer; white-space: nowrap; scroll-margin-top: 28px; }
@@ -468,7 +592,7 @@ mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
 /* 4px pad keeps the lane-0 avatar (overhangs svg left edge by ~3.75px) unclipped */
 .graph-col { display: flex; align-items: center; justify-content: flex-start; width: var(--graph-col-w, 90px); padding: 0 4px; flex-shrink: 0; overflow: hidden; align-self: stretch; }
 .col-splitter { position: absolute; top: 0; bottom: 0; width: 5px; cursor: col-resize; touch-action: none; z-index: 1; }
-.col-splitter:hover, .col-splitter:active { background: #5a80b0; }
+.col-splitter:hover, .col-splitter:active { background: var(--accent); }
 /* chip *names* share the cramped width equally, not the chip boxes: basis covers
    only the unshrinkable furniture (14px border+padding, 15px per icon incl. gap),
    so grow:1 hands every chip the same number of name pixels regardless of how many
@@ -489,9 +613,8 @@ mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
 .ref-line.head, .ref-bridge.head { height: 2px; opacity: 1; }
 .ref-bridge.head { top: calc(50% - 1px); }
 .ref-icon { flex-shrink: 0; opacity: 0.8; }
-.wt-badge { flex-shrink: 0; border: none; background: none; padding: 0 2px; line-height: 1; font-size: 12px; color: #c8a6ff; }
+.wt-badge { flex-shrink: 0; border: none; background: none; padding: 0 2px; line-height: 1; font-size: 12px; color: var(--worktree); }
 .wt-badge:hover { background: var(--border); }
-:root[data-theme="light"] .wt-badge { color: #8250df; }
 .subject { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .date { color: var(--fg-dim); font-size: 12px; }
 /* merges stay listed but recede: the eye goes to the commits that carry work */
@@ -505,9 +628,9 @@ mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
 .ctx-item:hover { background: var(--bg-hover); }
 /* group divider: drawn above the first item of a group, not as its own node */
 .ctx-item.sep { margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--border); border-radius: 0 0 4px 4px; }
-.ctx-tag { margin-left: 8px; padding: 0 5px; border-radius: 3px; background: rgba(152, 195, 121, .18); color: #98c379; font-size: 11px; line-height: 16px; vertical-align: 1px; }
-.ctx-item.danger { color: #e06c75; }
-.ctx-item.danger:hover { background: #e06c75; color: #fff; }
+.ctx-tag { margin-left: 8px; padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, var(--added) 18%, transparent); color: var(--added); font-size: 11px; line-height: 16px; vertical-align: 1px; }
+.ctx-item.danger { color: var(--danger); }
+.ctx-item.danger:hover { background: var(--danger); color: #fff; }
 
 .panel { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
@@ -530,7 +653,7 @@ mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
 .head-actions, .row-action { display: flex; gap: 2px; }
 .head-actions button, .row-action { padding: 3px; border-color: transparent; background: none; line-height: 0; color: var(--fg-dim); }
 .head-actions button:hover, .row-action:hover { border-color: var(--border); background: var(--bg-hover); color: var(--fg); }
-.head-actions .danger:hover, .row-action.danger:hover { border-color: #e06c75; color: #e06c75; }
+.head-actions .danger:hover, .row-action.danger:hover { border-color: var(--danger); color: var(--danger); }
 .head-actions button:disabled, .row-action:disabled { opacity: .4; }
 /* no rules on the section heads — the label's weight and the space above it do the
    separating; the only lines left in the panel are under the header and above the composer */
@@ -549,7 +672,7 @@ mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
 .composer .msg-box { min-height: 56px; }
 .amend-toggle { display: flex; align-items: center; gap: 5px; flex-shrink: 0; color: var(--fg-dim); font-size: 12px; cursor: pointer; }
 .amend-toggle input { margin: 0; cursor: pointer; }
-.amend-warn { margin-top: 6px; color: #e5c07b; font-size: 12px; line-height: 1.4; }
+.amend-warn { margin-top: 6px; color: var(--modified); font-size: 12px; line-height: 1.4; }
 /* stage/unstage: only on the hovered or selected row, so the list stays quiet */
 .row-action { visibility: hidden; }
 .row-action:first-of-type { margin-left: auto; }
@@ -661,7 +784,7 @@ mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
 .conflict-banner .cb-label { color: var(--fg-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 40ch; }
 .conflict-banner .cb-count { margin-left: auto; color: var(--fg-dim); }
 .conflict-banner button { padding: 3px 10px; font-size: 14px; }
-.conflict-banner button.danger { border-color: #e06c75; color: #e06c75; }
+.conflict-banner button.danger { border-color: var(--danger); color: var(--danger); }
 .conflict-banner button.primary:not(:disabled) { background: var(--head-bg); color: var(--head-fg); border-color: var(--head-bg-hover); }
 .conflict-banner button:disabled { opacity: .5; cursor: default; }
 
@@ -677,11 +800,11 @@ mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
 .cf-side-name { color: var(--fg-dim); margin-right: auto; }
 .cf-chosen { color: var(--head-fg); margin-right: auto; }
 .cf-bar button { padding: 2px 8px; font-size: 13px; }
-.cf-ours { background: color-mix(in srgb, #98c379 12%, transparent); }
-.cf-theirs { background: color-mix(in srgb, #61afef 12%, transparent); }
+.cf-ours { background: color-mix(in srgb, var(--added) 12%, transparent); }
+.cf-theirs { background: color-mix(in srgb, var(--renamed) 12%, transparent); }
 .cf-mid { padding: 2px 8px; color: var(--fg-dim); border-top: 1px dashed var(--border); border-bottom: 1px dashed var(--border); }
 .cf-card { margin: 20px auto; max-width: 420px; padding: 16px; border: 1px solid var(--border); border-radius: 6px; text-align: center; font-family: inherit; }
 .cf-card-note { color: var(--fg-dim); margin-bottom: 12px; }
 .cf-card-actions { display: flex; gap: 8px; justify-content: center; }
-.cf-card-actions button.danger { border-color: #e06c75; color: #e06c75; }
-.diff-side.conflict { color: #e06c75; }
+.cf-card-actions button.danger { border-color: var(--danger); color: var(--danger); }
+.diff-side.conflict { color: var(--danger); }

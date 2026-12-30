@@ -3,10 +3,19 @@
 export const THEME_MODES = ['light', 'dark', 'system', 'schedule'] as const
 export type ThemeMode = (typeof THEME_MODES)[number]
 
+// One palette per side: Light/Dark/System/Schedule still pick the side, and the
+// side's palette is what shows. 'default' is megit's own look (the :root blocks).
+export const DARK_PALETTES = ['default', 'nord', 'catppuccin-mocha', 'dracula', 'tokyo-night', 'gruvbox-dark', 'solarized-dark'] as const
+export const LIGHT_PALETTES = ['default', 'catppuccin-latte', 'gruvbox-light', 'solarized-light'] as const
+export type DarkPalette = (typeof DARK_PALETTES)[number]
+export type LightPalette = (typeof LIGHT_PALETTES)[number]
+
 export type Settings = {
   theme: ThemeMode
   lightFrom: string // 'HH:MM', local time; read only when theme is 'schedule'
   lightTo: string
+  darkPalette: DarkPalette
+  lightPalette: LightPalette
   fontFamily: string // '' = the bundled Ubuntu Mono stack declared on :root
   zoom: number
   avatars: boolean
@@ -41,6 +50,8 @@ export const DEFAULTS: Settings = {
   theme: 'dark',
   lightFrom: '08:00',
   lightTo: '18:00',
+  darkPalette: 'default',
+  lightPalette: 'default',
   fontFamily: '',
   zoom: 1,
   avatars: true,
@@ -129,6 +140,8 @@ export function parse(raw: string | null, defaults: Settings): Settings {
     theme: THEME_MODES.includes(o.theme!) ? o.theme! : defaults.theme,
     lightFrom: isTime(o.lightFrom) ? o.lightFrom : defaults.lightFrom,
     lightTo: isTime(o.lightTo) ? o.lightTo : defaults.lightTo,
+    darkPalette: DARK_PALETTES.includes(o.darkPalette!) ? o.darkPalette! : defaults.darkPalette,
+    lightPalette: LIGHT_PALETTES.includes(o.lightPalette!) ? o.lightPalette! : defaults.lightPalette,
     fontFamily: typeof o.fontFamily === 'string' ? o.fontFamily : defaults.fontFamily,
     zoom: typeof o.zoom === 'number' && Number.isFinite(o.zoom) ? clampZoom(o.zoom) : defaults.zoom,
     avatars: typeof o.avatars === 'boolean' ? o.avatars : defaults.avatars,

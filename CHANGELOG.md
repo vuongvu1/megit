@@ -10,6 +10,17 @@ bundled UI and may change in any release.
 
 ## [Unreleased]
 
+### Added
+
+- **Colour palettes**: pick Nord, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark or Solarized
+  Dark for the dark theme, and Catppuccin Latte, Gruvbox Light or Solarized Light for the light
+  one (Settings › Appearance). System and Schedule switch between your two picks.
+
+### Fixed
+
+- **Light theme**: file-status letters and graph lanes use darker shades that stay readable
+  on a white background. Splitters and info toasts use the accent colour.
+
 ## [1.3.0] - 2026-12-30
 
 ### Added

@@ -15,7 +15,11 @@ let override: ThemeOverride | null = null
 // The mode is a setting; what it means right now is worked out here.
 const resolve = (): Theme => themeAt(new Date(), getSettings(), systemLight.matches, override)
 
+// The current side's palette; 'default' = the :root blocks, no attribute.
+const resolvePalette = (t: Theme) => getSettings()[t === 'dark' ? 'darkPalette' : 'lightPalette']
+
 let theme = resolve()
+let palette = resolvePalette(theme)
 const listeners = new Set<() => void>()
 
 // Both hljs themes target the same .hljs-* classes, so they can't be
@@ -24,7 +28,10 @@ const hlStyle = document.createElement('style')
 document.head.appendChild(hlStyle)
 
 const apply = () => {
-  document.documentElement.dataset.theme = theme
+  const root = document.documentElement
+  root.dataset.theme = theme
+  if (palette === 'default') delete root.dataset.palette
+  else root.dataset.palette = palette
   hlStyle.textContent = theme === 'dark' ? darkHl : lightHl
 }
 apply()
@@ -39,8 +46,10 @@ const refresh = () => {
   const was = override
   if (override && (mode !== 'schedule' || Date.now() >= override.until)) override = null
   const now = resolve()
-  if (now === theme && override === was) return
+  const pal = resolvePalette(now)
+  if (now === theme && pal === palette && override === was) return
   theme = now
+  palette = pal
   apply()
   listeners.forEach(l => l())
 }
@@ -52,6 +61,8 @@ window.addEventListener('focus', refresh)
 document.addEventListener('visibilitychange', refresh)
 
 export const getTheme = () => theme
+
+export const getPalette = () => palette
 
 export const getOverride = () => override
 
@@ -82,4 +93,6 @@ const sub = (cb: () => void) => {
   return () => { listeners.delete(cb) }
 }
 export const useTheme = () => useSyncExternalStore(sub, getTheme)
+// The terminal reads its colours from CSS, so a palette switch on the same side must reach it too.
+export const usePalette = () => useSyncExternalStore(sub, getPalette)
 export const useOverride = () => useSyncExternalStore(sub, getOverride)

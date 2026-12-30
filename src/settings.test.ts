@@ -24,6 +24,14 @@ describe('parse', () => {
     expect(parse('{"zoom":1.2}', DEFAULTS)).toEqual({ ...DEFAULTS, zoom: 1.2 })
   })
 
+  it('keeps known palettes and drops unknown ones', () => {
+    expect(parse('{"darkPalette":"nord","lightPalette":"catppuccin-latte"}', DEFAULTS))
+      .toEqual({ ...DEFAULTS, darkPalette: 'nord', lightPalette: 'catppuccin-latte' })
+    // a light palette on the dark side would paint dark text on a dark ground
+    expect(parse('{"darkPalette":"catppuccin-latte","lightPalette":42}', DEFAULTS)).toEqual(DEFAULTS)
+    expect(parse('{"darkPalette":"monokai"}', DEFAULTS).darkPalette).toBe('default')
+  })
+
   it('ignores fields of the wrong type', () => {
     expect(parse('{"zoom":"big","avatars":"yes"}', DEFAULTS)).toEqual(DEFAULTS)
   })
