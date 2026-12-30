@@ -15,8 +15,8 @@ import { matchReason, splitMatch } from './search'
 const ROW = 28
 export const COL = 18
 const AV_R = 10
-const COLORS = ['#61afef', '#98c379', '#e06c75', '#c678dd', '#e5c07b', '#56b6c2', '#d19a66', '#f47067']
-export const color = (l: number) => COLORS[l % COLORS.length]
+// --lane-0…7 in styles.css, per theme: switching theme repaints without a re-render
+export const color = (l: number) => `var(--lane-${l % 8})`
 
 // %D entries: "HEAD -> main", "main", "origin/main", "tag: v1.0", "HEAD" (detached).
 // Local + remote refs with the same branch name merge into one chip with both icons.

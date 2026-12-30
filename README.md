@@ -41,9 +41,9 @@ Ref chips sit in their own resizable column to the left — local branches, remo
 
 ### Light and dark themes
 
-Light, dark, follow the system, or switch on a schedule (Settings). The toolbar's theme button or <kbd>⌘</kbd><kbd>⇧</kbd><kbd>0</kbd> flips it; on a schedule, that lasts only until the next scheduled switch.
+Light, dark, follow the system, or switch on a schedule (Settings). Each side has its own palette: Nord, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox or Solarized for dark; Catppuccin Latte, Gruvbox or Solarized for light. The toolbar's theme button or <kbd>⌘</kbd><kbd>⇧</kbd><kbd>0</kbd> flips it; on a schedule, that lasts only until the next scheduled switch.
 
-![megit in the light theme](docs/graph-light.png)
+![the commit graph in all eleven looks: megit dark and light, Nord, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark, Solarized Dark, Catppuccin Latte, Gruvbox Light and Solarized Light](docs/themes.png)
 
 ### Uncommitted work is part of the graph
 
@@ -128,7 +128,7 @@ Auto-refresh only ever reads local git, so commits pushed by someone else stay i
 
 The cog at the right end of the tab bar opens Settings:
 
-- **Appearance** — theme (including its schedule), text size in four steps from 80% to 140%, and font (bundled Ubuntu Mono, your system monospace, or your system UI face)
+- **Appearance** — theme (including its schedule), a dark and a light palette, text size in four steps from 80% to 140%, and font (bundled Ubuntu Mono, your system monospace, or your system UI face)
 - **History** — author avatars (off stops the GitHub and Gravatar lookups megit otherwise makes per author) and how many commits each load fetches (100–1000, default 150)
 - **Editor and diff** — the command the toolbar's editor button runs (default `code`) and the default diff view
 
