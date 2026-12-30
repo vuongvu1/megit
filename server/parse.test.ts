@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mergeMatches, parseMergeTree, parseBranchHeader, parseLog, parseMatches, parseMeta, parseNameStatus, parseStatus, parseWorktrees, stashIndex } from './parse.ts'
+import { mergeMatches, parseMergeTree, parseBranchHeader, parseLog, parseMatches, parseMeta, parseNameStatus, parseStatus, parseTracking, parseWorktrees, stashIndex } from './parse.ts'
 
 const F = '\x1f'
 const R = '\x1e'
@@ -231,5 +231,15 @@ describe('parseMergeTree', () => {
   it('lists conflicted paths after the tree oid, including odd names', () => {
     expect(parseMergeTree('3ceb241f\0package.json\0dir/a b\nc.ts\0package.json\0'))
       .toEqual(['package.json', 'dir/a b\nc.ts'])
+  })
+})
+
+describe('parseTracking', () => {
+  it('keeps only branches with ahead or behind counts', () => {
+    const raw = ['main\x1fbehind 2', 'feat/x\x1fahead 3, behind 1', 'wip\x1fahead 1', 'level\x1f', 'no-upstream\x1f', 'deleted\x1fgone', ''].join('\n')
+    expect(parseTracking(raw)).toEqual({ main: [0, 2], 'feat/x': [3, 1], wip: [1, 0] })
+  })
+  it('is empty for an empty repo', () => {
+    expect(parseTracking('')).toEqual({})
   })
 })

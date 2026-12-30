@@ -27,9 +27,13 @@ Settings → Appearance → Theme becomes a segmented control, replacing the swi
   because a sleeping laptop does not fire timers on time.
 - **System** follows `prefers-color-scheme` live.
 - The toolbar switch stays and always shows the theme in use.
-- Using the toolbar switch or Cmd/Ctrl+Shift+0 on System or Schedule flips the theme, sets the mode
+- Using the toolbar switch or Cmd/Ctrl+Shift+0 on **System** flips the theme, sets the mode
   to that fixed theme, and shows a toast: "Auto theme off" with **Undo**. Undo restores the
   previous mode.
+- On **Schedule** it is a temporary override instead: the other theme holds until the next
+  scheduled switch, then the schedule resumes. The mode is unchanged, so there is no toast;
+  "Schedule resumes HH:MM" shows beside the button, and a second press cancels the override.
+  It lives in memory only: a reload returns to the schedule. *(call, 2026-12-29 redesign)*
 - Picking a mode in Settings shows no toast; the choice is already explicit. *(call)*
 - The configured hours survive turning Schedule off. *(call)*
 - A window may cross midnight (from 20:00 to 06:00). Equal times mean light all day. Clearing a

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import Dialog from './Dialog'
 import { CheckIcon, COL, GraphCell, LocalIcon, TagIcon, color } from './GraphView'
 import { activeTrail, layout } from './lanes'
 import { getSettings, useSettings, setSetting } from './settingsStore'
@@ -252,62 +253,41 @@ const Shortcuts = () => (
 
 const PANELS: Record<SectionId, () => ReactNode> = { appearance: Appearance, history: History, editor: EditorAndDiff, shortcuts: Shortcuts }
 
-// Reuses .modal-backdrop / .modal, and DirBrowser's Escape-to-close effect.
 export default function Settings({ onClose }: { onClose: () => void }) {
   const [section, setSection] = useState<SectionId>('appearance')
-  const navRef = useRef<HTMLElement>(null)
   const Panel = PANELS[section]
 
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [onClose])
-
-  // Into the dialog on open, back to whatever opened it on close.
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null
-    navRef.current?.querySelector('button')?.focus()
-    return () => opener?.focus()
-  }, [])
-
   return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal settings" role="dialog" aria-modal="true" aria-label="Settings" onClick={e => e.stopPropagation()}>
-        {/* A container can't be restyled by its own query, hence the inner box. */}
-        <div className="settings-layout">
-          <nav className="settings-nav" ref={navRef} aria-label="Settings sections">
-            <h1>Settings</h1>
-            {SECTIONS.map(x => (
-              <button key={x.id} aria-current={x.id === section || undefined} onClick={() => setSection(x.id)}>{x.label}</button>
-            ))}
-          </nav>
-          <div className="settings-main">
-            <div className="settings-head">
-              <h2>{SECTIONS.find(x => x.id === section)!.label}</h2>
-              {/* Icon-only: an aria-label is required here, where on a button with
-                  visible text it would override that text and break voice control. */}
-              <button className="settings-close" onClick={onClose} aria-label="Close settings">
-                <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
-                  <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
-                </svg>
-              </button>
-            </div>
-            {/* Keyed so a new section starts at the top instead of the old scroll position. */}
-            <div
-              className="settings-body"
-              key={section}
-              // Shortcuts has no control to tab to, so the list itself takes focus and arrow keys scroll it.
-              {...(section === 'shortcuts' && { tabIndex: 0, role: 'region', 'aria-label': 'Keyboard and mouse shortcuts' })}
-            ><Panel /></div>
-          </div>
-          <div className="settings-foot">
-            <span>megit v{__VERSION__}</span>
-            <span>by <a href="https://github.com/vuongvu1/megit" target="_blank" rel="noreferrer">Hoang Vuong Vu</a></span>
-            <a href="https://www.paypal.me/vuonghoangvu" target="_blank" rel="noreferrer">Support megit ❤️</a>
-          </div>
+    <Dialog
+      label="Settings"
+      className="settings"
+      sideWidth={184}
+      title={SECTIONS.find(x => x.id === section)!.label}
+      closeLabel="Close settings"
+      onClose={onClose}
+      side={(
+        <nav className="settings-nav" aria-label="Settings sections">
+          <h1>Settings</h1>
+          {SECTIONS.map(x => (
+            <button key={x.id} aria-current={x.id === section || undefined} onClick={() => setSection(x.id)}>{x.label}</button>
+          ))}
+        </nav>
+      )}
+      sideFoot={(
+        <div className="settings-foot">
+          <span>megit v{__VERSION__}</span>
+          <span>by <a href="https://github.com/vuongvu1/megit" target="_blank" rel="noreferrer">Hoang Vuong Vu</a></span>
+          <a href="https://www.paypal.me/vuonghoangvu" target="_blank" rel="noreferrer">Support megit ❤️</a>
         </div>
-      </div>
-    </div>
+      )}
+    >
+      {/* Keyed so a new section starts at the top instead of the old scroll position. */}
+      <div
+        className="settings-body"
+        key={section}
+        // Shortcuts has no control to tab to, so the list itself takes focus and arrow keys scroll it.
+        {...(section === 'shortcuts' && { tabIndex: 0, role: 'region', 'aria-label': 'Keyboard and mouse shortcuts' })}
+      ><Panel /></div>
+    </Dialog>
   )
 }

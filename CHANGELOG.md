@@ -10,6 +10,32 @@ bundled UI and may change in any release.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-29
+
+### Added
+
+- **Ahead/behind counts on branch chips** (↑ to push, ↓ to pull), as of the last fetch.
+- **Publish branch.** Push reads "Publish branch" when the branch has no upstream yet.
+- **Add project** lists symlinked folders and reopens at the last folder you browsed.
+
+### Changed
+
+- **Toolbar.** Git actions sit beside the repo path, and only the action the branch needs next
+  (Pull or Push) is highlighted. Toolbar icon buttons are borderless.
+- **Theme button on a schedule** now overrides the theme only until the next scheduled switch,
+  instead of turning the schedule off. On other modes it still just switches light/dark.
+- **Commit list.** Merge commits are dimmed, dates drop the year unless it isn't the current one,
+  and hashes and dimmed text meet AA contrast in both themes.
+- **Graph column** fits the lanes in use, up to a maximum set by dragging its splitter.
+- **Refs column** starts wider (260px), so most branch names fit.
+- **Add project dialog** restyled to match Settings: click a repo to select it, then add it from
+  the footer ("Go to tab" if it's already open). Recent projects show "Open" instead of a dot.
+
+### Fixed
+
+- A shortcut description that wraps in Settings now lines up with its keys.
+- Tab no longer leaves the Settings and Add project dialogs for the page behind them.
+
 ## [1.1.0] - 2026-12-29
 
 ### Added

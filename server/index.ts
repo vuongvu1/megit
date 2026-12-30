@@ -1,12 +1,13 @@
 import { createApp, serveStatic, type Handler } from './http.ts'
 import { execFile, spawn } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { readFile, realpath, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve, sep } from 'node:path'
 import { loadConfig, saveConfig, isPermutation, touchRecent, type Config } from './config.ts'
 import { resolveAvatar, parseGithubRemote } from './avatars.ts'
-import { mergeMatches, parseBranchHeader, parseMergeTree, parseLog, parseMatches, parseMeta, parseNameStatus, parseStatus, stashIndex, LOG_FORMAT, META_FORMAT } from './parse.ts'
+import { isRepoDir, listDirs } from './repoDir.ts'
+import { mergeMatches, parseBranchHeader, parseMergeTree, parseTracking, parseLog, parseMatches, parseMeta, parseNameStatus, parseStatus, stashIndex, LOG_FORMAT, META_FORMAT } from './parse.ts'
 import { pickOperation, STATE_FILES, type OpKind } from './operation.ts'
 import { checkoutPlan } from './checkout.ts'
 import { heldBy, isLinkedWorktree, listWorktrees, watchRepo, worktreesWithCounts } from './worktrees.ts'
@@ -139,19 +140,12 @@ app.put('/api/repos/order', (req, res) => {
 
 app.get('/api/fs', (req, res) => {
   const path = resolve(String(req.query.path ?? homedir()))
-  let entries
   try {
-    entries = readdirSync(path, { withFileTypes: true })
+    const parent = dirname(path)
+    res.json({ path, parent: parent === path ? null : parent, dirs: listDirs(path), isRepo: isRepoDir(path) })
   } catch (e) {
     res.status(400).json({ error: (e as Error).message })
-    return
   }
-  const dirs = entries
-    .filter(e => e.isDirectory() && !e.name.startsWith('.'))
-    .map(e => ({ name: e.name, path: join(path, e.name), isRepo: existsSync(join(path, e.name, '.git')) }))
-    .sort((a, b) => a.name.localeCompare(b.name))
-  const parent = dirname(path)
-  res.json({ path, parent: parent === path ? null : parent, dirs, isRepo: existsSync(join(path, '.git')) })
 })
 
 app.get('/api/graph', repoGuard, async (req, res) => {
@@ -278,10 +272,17 @@ app.get('/api/status', repoGuard, async (req, res) => {
   try {
     // --branch prepends the branch/upstream/ahead-behind headers to the output this
     // already parses — the toolbar's Pull/Push badges for no extra git process
-    const raw = await git(String(req.query.repo), ['status', '--porcelain=v2', '-uall', '--branch', '-z'])
+    const repo = String(req.query.repo)
+    const [raw, trackRaw] = await Promise.all([
+      git(repo, ['status', '--porcelain=v2', '-uall', '--branch', '-z']),
+      // every local branch's ahead/behind for the chips; the toolbar's own branch comes
+      // from the status header above. Fails harmlessly in an empty repo.
+      git(repo, ['for-each-ref', 'refs/heads', '--format=%(refname:short)%1f%(upstream:track,nobracket)']).catch(() => ''),
+    ])
     res.json({
       files: parseStatus(raw),
       branch: parseBranchHeader(raw),
+      tracking: parseTracking(trackRaw),
       operation: await readOperation(String(req.query.repo)),
     })
   } catch (e) {

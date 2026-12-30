@@ -99,4 +99,24 @@ describe('toolbar', () => {
       expect(btn({ branch: null }, 'undo').disabled).toMatch(/detached/)
     })
   })
+
+  it('fills only the action the branch state calls for', () => {
+    const primary = (ctx: Partial<ToolbarCtx>) => toolbar({ ...base, ...ctx }).filter(b => b.primary).map(b => b.action)
+    expect(primary({ ahead: 1, behind: 0 })).toEqual(['push'])
+    expect(primary({ ahead: 0, behind: 2 })).toEqual(['pull'])
+    expect(primary({ upstream: null, ahead: 0 })).toEqual(['push']) // first push
+    expect(primary({ ahead: 1, behind: 1 })).toEqual([]) // diverged
+    expect(primary({ ahead: 0, behind: 0 })).toEqual([]) // in sync
+    expect(primary({ remotes: [], upstream: null })).toEqual([]) // push disabled, never filled
+  })
+
+  it('labels the first push of a branch "Publish branch"', () => {
+    expect(btn({ upstream: null, ahead: 0 }, 'push')).toMatchObject({ label: 'Publish branch', primary: true })
+    expect(btn({ upstream: null, ahead: 0 }, 'push').disabled).toBeUndefined()
+    expect(btn({}, 'push').label).toBe('Push') // has an upstream
+    // two remotes: no upstream to pick, so it stays a disabled plain Push
+    expect(btn({ upstream: null, remotes: ['origin', 'fork'] }, 'push')).toMatchObject({ label: 'Push', disabled: expect.any(String) })
+    expect(btn({ upstream: null, remotes: [] }, 'push').label).toBe('Push') // no remote
+    expect(btn({ upstream: null, branch: null }, 'push').label).toBe('Push') // detached
+  })
 })

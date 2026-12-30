@@ -15,11 +15,20 @@ export type ToolbarCtx = {
 // Buttons are never dropped from the list: the bar must not reflow as repo state moves.
 // `force` marks a push whose branch has diverged from its upstream: a plain push
 // will be rejected, so the renderer offers force-with-lease beside it.
-export type ToolbarBtn = { action: ToolbarAction; label: string; badge?: number; disabled?: string; force?: boolean }
+// `primary` marks the one button the branch state calls for, which alone is filled.
+export type ToolbarBtn = { action: ToolbarAction; label: string; badge?: number; disabled?: string; force?: boolean; primary?: boolean }
 
 // Same shape as branchMenu/commitMenu: the rules live here, asserted in tests, so
 // Toolbar.tsx stays a renderer. Every action maps to an endpoint that already exists.
 export function toolbar(ctx: ToolbarCtx): ToolbarBtn[] {
+  const btns = buttons(ctx)
+  // behind only → Pull; something to push and nothing to pull (incl. the first push)
+  // → Push. Diverged has no single right answer, so nothing is filled.
+  const pick = ctx.behind && !ctx.ahead ? 'pull' : !ctx.behind && (ctx.ahead || !ctx.upstream) ? 'push' : null
+  return btns.map(b => b.action === pick && !b.disabled ? { ...b, primary: true } : b)
+}
+
+function buttons(ctx: ToolbarCtx): ToolbarBtn[] {
   const { branch, remotes, upstream, ahead, behind, dirty, stashCount, head } = ctx
   const noRemote = remotes.length === 0 ? 'no remote' : null
 
@@ -34,7 +43,8 @@ export function toolbar(ctx: ToolbarCtx): ToolbarBtn[] {
     },
     {
       action: 'push',
-      label: 'Push',
+      // no upstream and one remote: the server's `push -u` publishes the branch
+      label: branch && !upstream && remotes.length === 1 ? 'Publish branch' : 'Push',
       badge: ahead || undefined,
       disabled: noRemote
         ?? (branch ? undefined : 'detached HEAD — check out a branch first')

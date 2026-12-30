@@ -87,6 +87,33 @@ export function nextSwitch(now: Date, from: string, to: string): Date | null {
   return next.reduce((a, b) => (b < a ? b : a))
 }
 
+// The theme button in Schedule mode flips the theme only until the schedule's next
+// switch, then the schedule takes over again. `until` is epoch ms; Infinity when the
+// schedule never switches (equal times). Kept in memory: a reload drops it.
+export type ThemeOverride = { theme: 'light' | 'dark'; until: number }
+
+export function themeAt(
+  now: Date,
+  s: Pick<Settings, 'theme' | 'lightFrom' | 'lightTo'>,
+  systemLight: boolean,
+  override: ThemeOverride | null,
+): 'light' | 'dark' {
+  if (s.theme === 'system') return systemLight ? 'light' : 'dark'
+  if (s.theme !== 'schedule') return s.theme
+  if (override && now.getTime() < override.until) return override.theme
+  return isLightAt(now, s.lightFrom, s.lightTo) ? 'light' : 'dark'
+}
+
+// Schedule mode's toggle: an active override is cancelled (back to the schedule),
+// otherwise the scheduled theme is flipped until the next switch.
+export function toggleOverride(now: Date, from: string, to: string, override: ThemeOverride | null): ThemeOverride | null {
+  if (override && now.getTime() < override.until) return null
+  return {
+    theme: isLightAt(now, from, to) ? 'dark' : 'light',
+    until: nextSwitch(now, from, to)?.getTime() ?? Infinity,
+  }
+}
+
 // Field-by-field with a type check each, so a hand-edited or truncated value
 // degrades to the default instead of poisoning the store with a string zoom.
 export function parse(raw: string | null, defaults: Settings): Settings {
