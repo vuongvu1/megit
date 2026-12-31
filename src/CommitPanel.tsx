@@ -354,7 +354,8 @@ export default function CommitPanel({ repo, selection, status, file, fileSide, o
                   onChange={e => setDraft(e.target.value)}
                   // Listed in shortcuts.ts for the Settings dialog — change one, change both.
                   onKeyDown={e => {
-                    if (e.key === 'Escape') setDraft(null)
+                    // consumed: RepoView's window Esc must not also close the diff or search
+                    if (e.key === 'Escape') { e.preventDefault(); setDraft(null) }
                     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save()
                   }}
                 />
