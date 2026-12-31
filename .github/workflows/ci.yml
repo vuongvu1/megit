@@ -6,6 +6,29 @@ on:
   pull_request:
 
 jobs:
+  # A version bump is a release (release.yml publishes any unpublished version), so
+  # only chore/release-* branches may change it. release.yml enforces the same rule
+  # at merge time; this just says so on the PR, before anyone merges.
+  release-branch:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2 # HEAD is the PR merge commit; HEAD^1 is the base tip
+      - name: Version bumps only from chore/release-*
+        env:
+          HEAD_REF: ${{ github.head_ref }} # env, not inline: branch names are user input
+        run: |
+          OLD=$(git show HEAD^1:package.json | node -p "JSON.parse(require('fs').readFileSync(0)).version")
+          NEW=$(node -p "require('./package.json').version")
+          if [ "$OLD" != "$NEW" ]; then
+            case "$HEAD_REF" in
+              chore/release-*) echo "release branch bumps $OLD -> $NEW" ;;
+              *) echo "::error::package.json version $OLD -> $NEW: version bumps belong in a chore/release-* branch, not '$HEAD_REF'"; exit 1 ;;
+            esac
+          fi
+
   check:
     # The matrix is the point, not thoroughness theatre: megit claims Windows support
     # and a Linux install that degrades gracefully without node-pty, and neither claim

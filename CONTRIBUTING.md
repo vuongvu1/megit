@@ -43,14 +43,16 @@ The same applies to the other pure modules — `search.ts`, `rowNav.ts`, `branch
 
 `main` is protected: everything lands through a pull request. Releases follow from that — when a merge to `main` leaves a `package.json` version that isn't on npm yet, CI publishes it, tags the merge commit, and opens a GitHub release from the matching `CHANGELOG.md` section. There is no tag to push and no manual publish step.
 
-To cut a release, open a normal PR that bumps the version:
+Only a PR from a `chore/release-*` branch may bump the version. CI fails any other PR that changes it, and the release job ignores merges from other branches, so one release PR batches whatever has landed since the last one.
+
+To cut a release, open a PR from a `chore/release-*` branch that bumps the version:
 
 ```bash
-git switch -c release/0.2.0
+git switch -c chore/release-0.2.0
 npm version 0.2.0 --no-git-tag-version
 $EDITOR CHANGELOG.md          # add "## [0.2.0] - YYYY-MM-DD"; the heading must exist
 git commit -am "chore: release 0.2.0"
-git push -u origin release/0.2.0
+git push -u origin chore/release-0.2.0
 gh pr create --fill
 ```
 

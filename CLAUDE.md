@@ -68,6 +68,8 @@ End-to-end verification (build, launch, drive with Playwright, API curl probes):
 
 Automated — see `CONTRIBUTING.md`. Merging to `main` publishes **only** when `package.json`'s version is not yet on npm; the job separately creates the tag and GitHub release if those are missing, so the two halves self-heal. Release notes are sliced out of `CHANGELOG.md` by `scripts/release-notes.mjs`, and a missing `## [x.y.z]` heading aborts the run before publishing. Auth is npm trusted publishing (OIDC) — there is no token to rotate, and classic npm tokens no longer exist.
 
+**Version bumps happen only on a `chore/release-*` branch**, never inside a feature/fix PR — CI fails the PR otherwise, and `release.yml` skips merges from any other branch. Feature PRs add their CHANGELOG bullet under `## [Unreleased]`; the release PR bumps `package.json` and renames that heading.
+
 When bumping a version, update `CHANGELOG.md` in the same change.
 
 Entries stay short and precise: one bullet per user-visible change, 1–3 lines, naming what

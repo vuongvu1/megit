@@ -21,6 +21,7 @@ concurrency:
 permissions:
   contents: write # create the tag and the GitHub release
   id-token: write # OIDC identity for npm trusted publishing (and its provenance)
+  pull-requests: read # find which PR put this commit on main
 
 jobs:
   release:
@@ -46,6 +47,21 @@ jobs:
           NAME=$(node -p "require('./package.json').name")
           VERSION=$(node -p "require('./package.json').version")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+          # Only a PR from a chore/release-* branch may release. Feature PRs used to
+          # carry version bumps, which shipped several releases in a few days. Ask
+          # GitHub which PR this commit came from: works for merge, squash and rebase.
+          # To finish a half-failed release, re-run the release PR's run (same SHA).
+          HEAD_REF=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq '.[0].head.ref // ""' 2>/dev/null || true)
+          case "$HEAD_REF" in
+            chore/release-*) ;;
+            *)
+              echo "::notice::not merged from a chore/release-* branch (got '${HEAD_REF:-no PR}'); nothing to release"
+              echo "publish=false" >> "$GITHUB_OUTPUT"
+              echo "release=false" >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+          esac
 
           # Test the OUTPUT, not the exit code. On npm 11 both "no such version" and
           # "no such package" exit 1 and print nothing, but that has not been stable
