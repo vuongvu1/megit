@@ -94,9 +94,12 @@ function readBody(req: IncomingMessage): Promise<unknown> {
   })
 }
 
-function sendFile(file: string, req: Req, res: Res): boolean {
+function sendFile(file: string, req: Req, res: Res, immutable = false): boolean {
   const st = statSync(file, { throwIfNoEntry: false })
   if (!st?.isFile()) return false
+  // vite puts a content hash in every name under /assets/: a new build is a new URL,
+  // so the browser may keep these forever and skip even the 304 round-trip
+  if (immutable) res.set('Cache-Control', 'public, max-age=31536000, immutable')
   // vite fingerprints asset filenames, so a weak validator off size+mtime is
   // enough to keep reloads from re-sending the bundle
   const etag = `W/"${st.size.toString(16)}-${st.mtimeMs.toString(16)}"`
@@ -142,7 +145,7 @@ export function serveStatic(dir: string): Handler {
       res.status(403).json({ error: 'forbidden' })
       return
     }
-    if (sendFile(file, req, res)) return
+    if (sendFile(file, req, res, path.startsWith('/assets/'))) return
     if (path.startsWith('/api')) {
       res.status(404).json({ error: 'not found' })
       return
