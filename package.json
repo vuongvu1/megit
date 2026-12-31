@@ -1,6 +1,6 @@
 {
   "name": "megit-app",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Git repository viewer in the browser: commit graph with branch lanes, diffs, stashes and WIP",
   "license": "MIT",
   "author": "Hoang Vuong Vu",
@@ -55,7 +55,7 @@
     "@xterm/addon-fit": "^0.11.0",
     "@xterm/xterm": "^6.0.0",
     "concurrently": "^10.1.0",
-    "diff2html": "^3.8.32",
+    "diff2html": "^3.8.34",
     "highlight.js": "^11.13.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

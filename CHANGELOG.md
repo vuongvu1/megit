@@ -10,6 +10,8 @@ bundled UI and may change in any release.
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-31
+
 ### Added
 
 - **Colour palettes**: pick Nord, Catppuccin Mocha, Dracula, Tokyo Night, Gruvbox Dark or Solarized
@@ -429,7 +431,12 @@ First public release.
 - Windows (arm64, x64): builds and runs, but untested on real hardware — recursive `fs.watch` crashes the test worker there, so auto-refresh is not covered by CI
 - Linux: everything except the terminal — node-pty is an optionalDependency with no Linux prebuild, and the terminal button is hidden when it is unavailable
 
-[Unreleased]: https://github.com/vuongvu1/megit/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/vuongvu1/megit/compare/v1.4.0...HEAD
+[1.4.0]: https://github.com/vuongvu1/megit/compare/v1.3.0...v1.4.0
+[1.3.0]: https://github.com/vuongvu1/megit/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/vuongvu1/megit/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/vuongvu1/megit/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/vuongvu1/megit/compare/v0.15.0...v1.0.0
 [0.15.0]: https://github.com/vuongvu1/megit/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/vuongvu1/megit/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/vuongvu1/megit/compare/v0.12.2...v0.13.0

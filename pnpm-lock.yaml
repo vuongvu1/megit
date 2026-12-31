@@ -37,8 +37,8 @@ importers:
         specifier: ^10.1.0
         version: 10.1.0
       diff2html:
-        specifier: ^3.8.32
-        version: 3.8.32
+        specifier: ^3.8.34
+        version: 3.8.34
       highlight.js:
         specifier: ^11.13.0
         version: 11.13.0
@@ -409,8 +409,8 @@ packages:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
 
-  diff2html@3.8.32:
-    resolution: {integrity: sha512-1OGrsOW60GpZj1en6+99xD+WXSs/nyxZbCLvuNnjIszcOSrkB25kZli5G5IP5/VpXOJDJSjhfu7urYQPfLqS0A==}
+  diff2html@3.8.34:
+    resolution: {integrity: sha512-QDSpAmFkxPUWMxBGJb9vwKinlKeSSOjtHauB0TjScbLyWeTaOVLDHb+bppPNPJNlsxQRBl/yewfM9a0zlmyJ1g==}
     engines: {node: '>=12'}
 
   diff@9.0.0:
@@ -976,7 +976,7 @@ snapshots:
 
   detect-libc@2.1.2: {}
 
-  diff2html@3.8.32:
+  diff2html@3.8.34:
     dependencies:
       '@profoundlogic/hogan': 3.0.4
       diff: 9.0.0
