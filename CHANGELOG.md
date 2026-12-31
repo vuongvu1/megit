@@ -10,6 +10,10 @@ bundled UI and may change in any release.
 
 ## [Unreleased]
 
+### Changed
+
+- The Commit button always shows its staged count, so a disabled `Commit 0` says why it can't commit.
+
 ## [1.5.0] - 2026-12-31
 
 ### Added
