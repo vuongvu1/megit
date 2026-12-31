@@ -423,7 +423,7 @@ export default function CommitPanel({ repo, selection, status, file, fileSide, o
             )}
             <span className="msg-hint">{canCommit ? '⌘↵' : ''}</span>
             <button className="primary" onClick={commit} disabled={busy || !canCommit}>
-              {amend ? 'Amend' : 'Commit'}{sides.staged.length ? ` ${sides.staged.length}` : ''}
+              {amend ? `Amend${sides.staged.length ? ` ${sides.staged.length}` : ''}` : `Commit ${sides.staged.length}`}
             </button>
           </div>
           {amend && (
