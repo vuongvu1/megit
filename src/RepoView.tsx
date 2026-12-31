@@ -16,8 +16,8 @@ import { toastErr } from './Toast'
 import { getSettings, useSetting } from './settingsStore'
 import { tilde } from './paths'
 
-// diff2html + highlight.js (~1 MB, 82% of the old main bundle) stay out until a
-// file is actually clicked; xterm.js + panel likewise until the terminal opens
+// diff2html + highlight.js (~335 kB: diff2html's slim build, 51 languages) stay
+// out until a file is actually clicked; xterm.js + panel likewise until the terminal opens
 const DiffView = lazy(() => import('./DiffView'))
 const TerminalPanel = lazy(() => import('./TerminalPanel'))
 // its own chunk, not folded into DiffView's: opening a conflicted file must not
