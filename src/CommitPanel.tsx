@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CommitMeta, StatusEntry } from '../server/parse.ts'
 import { api, jsonInit } from './api'
 import { useAvatar, initials } from './avatar'
@@ -188,6 +188,9 @@ export default function CommitPanel({ repo, selection, status, file, fileSide, o
   const [amend, setAmend] = useState(false)
   const [shut, setShut] = useState({ staged: false, unstaged: false, conflicts: false })
 
+  // the message Amend copied in from HEAD; null when Amend is off (also cancels a
+  // pending fetch). Unticking takes it back out, unless the user has edited it.
+  const prefilled = useRef<string | null>(null)
   useEffect(() => {
     setError('')
     setFetched([])
@@ -195,6 +198,9 @@ export default function CommitPanel({ repo, selection, status, file, fileSide, o
     setCollapsed(new Set())
     setDraft(null)
     setAmend(false)
+    const text = prefilled.current
+    prefilled.current = null
+    if (text) setMsg(m => (m === text ? '' : m))
     if (selection?.kind !== 'commit') return
     api<{ files: StatusEntry[]; meta: CommitMeta }>(`/api/commit?repo=${encodeURIComponent(repo)}&hash=${selection.hash}`)
       .then(r => { setFetched(r.files); setMeta(r.meta) })
@@ -283,6 +289,7 @@ export default function CommitPanel({ repo, selection, status, file, fileSide, o
         if (!r) return
         setMsg('')
         setAmend(false)
+        prefilled.current = null
         if (r.hash) onCommitted(r.hash)
       })
       .catch((err: Error) => setError(`Amend failed: ${err.message}`))
@@ -294,9 +301,23 @@ export default function CommitPanel({ repo, selection, status, file, fileSide, o
   // A message already typed wins — it's the one the user came here to write.
   const toggleAmend = (on: boolean) => {
     setAmend(on)
-    if (!on || !head) return
+    if (!on) {
+      const text = prefilled.current
+      prefilled.current = null
+      if (text) setMsg(m => (m === text ? '' : m))
+      return
+    }
+    if (!head) return
+    prefilled.current = ''
     api<{ meta: CommitMeta }>(`/api/commit?repo=${encodeURIComponent(repo)}&hash=${head}`)
-      .then(r => setMsg(m => (m.trim() ? m : r.meta.message)))
+      .then(r => {
+        if (prefilled.current !== '') return
+        setMsg(m => {
+          if (m.trim()) return m
+          prefilled.current = r.meta.message
+          return r.meta.message
+        })
+      })
       .catch((err: Error) => setError(`Read last commit failed: ${err.message}`))
   }
 

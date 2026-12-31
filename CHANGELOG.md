@@ -10,6 +10,10 @@ bundled UI and may change in any release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Unticking *Amend last commit* removes the message it copied in, unless you edited it, so it can't slip into the next commit.
+
 ### Changed
 
 - The Commit button always shows its staged count, so a disabled `Commit 0` says why it can't commit.
