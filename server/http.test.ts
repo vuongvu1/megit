@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { connect, type AddressInfo } from 'node:net'
@@ -8,6 +8,8 @@ import { createApp, serveStatic } from './http.ts'
 const dist = mkdtempSync(join(tmpdir(), 'megit-http-'))
 writeFileSync(join(dist, 'index.html'), '<!doctype html><title>spa</title>')
 writeFileSync(join(dist, 'app.js'), 'console.log(1)')
+mkdirSync(join(dist, 'assets'))
+writeFileSync(join(dist, 'assets', 'index-abc123.js'), 'console.log(2)')
 
 const app = createApp()
 app.use((req, res, next) => {
@@ -157,6 +159,12 @@ describe('static', () => {
     expect(etag).toBeTruthy()
     const res = await fetch(`${base}/app.js`, { headers: { 'if-none-match': etag } })
     expect(res.status).toBe(304)
+  })
+
+  it('marks hashed /assets/ immutable, and nothing else', async () => {
+    expect((await fetch(`${base}/assets/index-abc123.js`)).headers.get('cache-control')).toMatch(/immutable/)
+    expect((await fetch(`${base}/app.js`)).headers.get('cache-control')).toBeNull()
+    expect((await fetch(`${base}/`)).headers.get('cache-control')).toBeNull()
   })
 
   it('refuses a percent-encoded traversal out of the served directory', async () => {
