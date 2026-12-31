@@ -808,3 +808,16 @@ mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
 .cf-card-actions { display: flex; gap: 8px; justify-content: center; }
 .cf-card-actions button.danger { border-color: var(--danger); color: var(--danger); }
 .diff-side.conflict { color: var(--danger); }
+
+/* ask() (Ask.tsx): the one-field prompt() replacement. padding/color/border undo the UA <dialog>. */
+.ask { width: 380px; max-width: 92%; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg-panel); color: var(--fg); box-shadow: 0 8px 28px rgba(0,0,0,.4); }
+.ask::backdrop { background: rgba(0,0,0,.35); }
+.ask label { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.ask input { padding: 6px 8px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); color: var(--fg); font: inherit; font-family: var(--font-stack); }
+.ask input:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.ask input[aria-invalid="true"] { border-color: var(--danger); }
+.ask-error { min-height: 18px; margin-top: 4px; color: var(--danger); font-size: 12px; }
+.ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+.ask-actions button { padding: 4px 14px; font-size: 14px; }
+.ask-actions .primary:not(:disabled) { background: var(--head-bg); color: var(--head-fg); border-color: var(--head-bg-hover); }
+.ask-actions button:disabled { opacity: .5; cursor: default; }
