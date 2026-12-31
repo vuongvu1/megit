@@ -28,7 +28,9 @@ export default function ContextMenu({ x, y, items, onClose }: {
     // mousedown covers right-clicks too (they never produce a click event); a
     // right-click on another row closes this menu, then that row reopens it
     const away = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) onClose() }
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    // preventDefault marks the Esc consumed: document hears it before RepoView's
+    // window listener, which would otherwise close the diff or search bar too
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.preventDefault(); onClose() } }
     const close = () => onClose()
     document.addEventListener('mousedown', away, true)
     document.addEventListener('keydown', key)

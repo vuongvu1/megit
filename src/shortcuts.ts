@@ -24,6 +24,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Commit', keys: 'Escape', label: 'Cancel message edit' },
   { group: 'View', keys: 'r', label: 'Refresh (outside a text field)' },
   { group: 'View', keys: 'Mod+Shift+0', label: 'Toggle light / dark theme' },
+  { group: 'View', keys: 'Escape', label: 'Close diff' },
   { group: 'Dialogs', keys: 'Escape', label: 'Close dialog' },
   // Same table, mouse half: the gestures are discoverable only from a chip's
   // title attribute otherwise, and nothing at all announces the row menus.

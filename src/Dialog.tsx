@@ -20,19 +20,19 @@ export default function Dialog({ label, className, sideWidth, side, sideFoot, ti
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', key)
-    return () => window.removeEventListener('keydown', key)
-  }, [onClose])
-
-  useEffect(() => {
     const opener = document.activeElement as HTMLElement | null
     ref.current?.querySelector<HTMLElement>(FOCUSABLE)?.focus()
     return () => opener?.focus()
   }, [])
 
+  // The modal owns the keyboard. Every key stops here, so the app's window-level
+  // shortcuts (r refresh, arrows, ⌘F, ⌘J, Esc closing search) can't act on the page
+  // behind the scrim. React listens at the root, below window, so stopping the
+  // synthetic event keeps the native one from ever reaching those listeners.
   // Tab and Shift+Tab wrap inside the dialog instead of reaching the page behind it.
-  const trap = (e: ReactKeyboardEvent) => {
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    e.stopPropagation()
+    if (e.key === 'Escape') { onClose(); return }
     if (e.key !== 'Tab' || !ref.current) return
     const all = [...ref.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => el.offsetParent !== null)
     if (!all.length) return
@@ -50,8 +50,11 @@ export default function Dialog({ label, className, sideWidth, side, sideFoot, ti
         aria-modal="true"
         aria-label={label}
         style={{ '--side-w': `${sideWidth}px` } as CSSProperties}
+        // -1: a click on bare dialog chrome focuses the dialog rather than <body>,
+        // which would put the next key outside it, past onKeyDown
+        tabIndex={-1}
         onClick={e => e.stopPropagation()}
-        onKeyDown={trap}
+        onKeyDown={onKeyDown}
       >
         {/* A container can't be restyled by its own query, hence the inner box. */}
         <div className="dialog-layout">

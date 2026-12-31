@@ -111,6 +111,27 @@ function sendFile(file: string, req: Req, res: Res, immutable = false): boolean 
   return true
 }
 
+// The same hosts the Host pin in index.ts accepts, as a browser writes them in Origin.
+export const isLoopbackOrigin = (origin: string) =>
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)
+
+// The Host pin stops DNS rebinding, but not a plain cross-site request: a page on
+// evil.example can POST a form or a text/plain fetch to http://127.0.0.1:3411. Those
+// are CORS "simple" requests, so they go out with no preflight, carry Host
+// 127.0.0.1, and the route's side effect happens even though the page can't read
+// the answer. Browsers always send Origin on such a write, so refuse any write whose
+// Origin isn't loopback. No Origin at all is a local non-browser client (curl), which
+// can already do anything this user can. Reads pass: their answers stay unreadable
+// cross-origin, and the routes behind GET change nothing.
+export const sameOriginOnly: Handler = (req, res, next) => {
+  const origin = req.headers.origin
+  if (req.method !== 'GET' && req.method !== 'HEAD' && origin !== undefined && !isLoopbackOrigin(origin)) {
+    res.status(403).json({ error: 'forbidden origin' })
+    return
+  }
+  next()
+}
+
 // Serves `dir`, falling back to its index.html so client-side routes survive a
 // reload. /api/* never falls through — an unknown API path is a 404, not a page.
 export function serveStatic(dir: string): Handler {
