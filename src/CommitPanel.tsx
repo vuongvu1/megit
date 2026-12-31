@@ -3,6 +3,7 @@ import type { CommitMeta, StatusEntry } from '../server/parse.ts'
 import { api, jsonInit } from './api'
 import { useAvatar, initials } from './avatar'
 import type { Selection } from './RepoView'
+import { copyText } from './Toast'
 import { buildTree, type TreeNode } from './tree'
 import { splitStatus, type DiffSide } from './wip'
 
@@ -370,7 +371,7 @@ export default function CommitPanel({ repo, selection, status, file, fileSide, o
           <div className="commit-people">
             <Person repo={repo} name={meta.author} email={meta.authorEmail} verb="authored" date={meta.authorDate} />
             {coAuthored && <Person repo={repo} name={meta.committer} email={meta.committerEmail} verb="committed" date={meta.commitDate} />}
-            <span className="commit-hash" title={selection.hash} onClick={() => navigator.clipboard.writeText(selection.hash)}>{selection.hash.slice(0, 7)}</span>
+            <button className="commit-hash" title={`Copy ${selection.hash}`} onClick={() => copyText(selection.hash, 'commit hash')}>{selection.hash.slice(0, 7)}</button>
           </div>
         </>
       )}

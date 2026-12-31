@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 // Error surface for the git mutations, plus the odd notice with an action. `alert()` did this job but blocks the event
 // loop — SSE refreshes queue behind it — and only ever shows one message, so a
@@ -14,6 +14,9 @@ let seq = 0
 
 export const toastErr = (m: string) => push({ m })
 export const toastInfo = (m: string, action?: Action) => push({ m, info: true, action })
+// A copy with no visible result reads as a click that did nothing.
+export const copyText = (text: string, what: string) =>
+  void navigator.clipboard.writeText(text).then(() => toastInfo(`Copied ${what}`), () => toastErr(`Couldn't copy the ${what}`))
 
 // Stays up while pointed at or focused, then gets its full time again: an action
 // nobody can reach in time is no action.
@@ -54,9 +57,20 @@ export default function Toasts() {
     }
   }, [])
 
+  // Top layer, raised again on every change: the only way above an open modal
+  // <dialog>, which no z-index beats. The modal makes it inert (no click-to-dismiss
+  // while one is open), but the message shows.
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    if (el.matches(':popover-open')) el.hidePopover()
+    el.showPopover()
+  }, [msgs])
+
   if (!msgs.length) return null
   return (
-    <div className="toasts">
+    <div ref={ref} popover="manual" className="toasts">
       {msgs.map(t => <ToastItem key={t.id} t={t} close={() => setMsgs(l => l.filter(x => x.id !== t.id))} />)}
     </div>
   )

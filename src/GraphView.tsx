@@ -7,7 +7,7 @@ import { commitMenu } from './commitMenu'
 import { layout, stashSlot, activeTrail, type LaneRow, type TrailRow } from './lanes'
 import { rowOrder, sameRow, step } from './rowNav'
 import type { Selection } from './RepoView'
-import { toastErr } from './Toast'
+import { copyText, toastErr } from './Toast'
 import { useAvatar, initials } from './avatar'
 import { tilde } from './paths'
 import { matchReason, splitMatch } from './search'
@@ -219,7 +219,7 @@ const CommitRow = memo(function CommitRow({ repo, c, row, width, remotes, tracki
   const isHead = chips.some(ch => ch.head)
   const why = hit && matchReason(c, hit.q, hit.deep)
   return (
-    <div className={`row${isMerge ? ' merge' : ''}${selected ? ' selected' : ''}`} aria-current={selected || undefined} onClick={() => onSelect(c.hash)} onContextMenu={e => onRowMenu(e, c.hash)}>
+    <div id={`row-${c.hash}`} role="option" aria-selected={selected} className={`row${isMerge ? ' merge' : ''}${selected ? ' selected' : ''}`} onClick={() => onSelect(c.hash)} onContextMenu={e => onRowMenu(e, c.hash)}>
       <span className="refs" onClick={e => e.stopPropagation()} onContextMenu={inert}>
         {/* group wrapper so the chips split the cramped width between themselves —
             without it .ref-line competes for the same free space */}
@@ -309,7 +309,7 @@ function StashRow({ s, lane, passRow, width, dashes, trailLane, selected, onSele
   const sc = color(lane)
   const solids = [...new Set([...passRow.incoming, ...passRow.through])]
   return (
-    <div className={`row stash${selected ? ' selected' : ''}`} aria-current={selected || undefined} onClick={onSelect} onContextMenu={onMenu}>
+    <div id={`row-${s.hash}`} role="option" aria-selected={selected} className={`row stash${selected ? ' selected' : ''}`} onClick={onSelect} onContextMenu={onMenu}>
       <span className="refs" onClick={e => e.stopPropagation()} onContextMenu={inert} />
       <span className="graph-col">
         <svg width={width} height={ROW} className="graph-cell">
@@ -365,6 +365,15 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   const openMenu = (e: ReactMouseEvent, items: MenuItem[]) => {
     e.preventDefault()
     setMenu({ x: e.clientX, y: e.clientY, items })
+  }
+  // Shift+F10 / the Menu key: the selected row's menu, under its subject
+  const openKeyMenu = () => {
+    const el = listRef.current?.querySelector('.row.selected')
+    if (!el || !selection) return
+    const r = (el.querySelector('.subject') ?? el).getBoundingClientRect()
+    const stash = selection.kind === 'commit' && stashes.find(s => s.hash === selection.hash)
+    const items = selection.kind === 'wip' ? wipItems() : stash ? stashItems(stash) : rowItems(selection.hash)
+    setMenu({ x: r.left, y: r.bottom, items })
   }
   const stashApi = (body: object, label: string) =>
     onBusy(api(`/api/stash?repo=${encodeURIComponent(repo)}`, jsonInit('POST', body))
@@ -460,8 +469,8 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
           if (confirm(`Reset ${headBranch} to ${short} and discard changes?\n\nCommits after ${short} leave the branch (reflog keeps them). Uncommitted work goes to a stash first.`))
             commitApi({ action: 'reset', hash, mode: 'hard' }, 'Reset')
           return
-        case 'copySha': return void navigator.clipboard.writeText(hash)
-        case 'copyLink': return void navigator.clipboard.writeText(`${githubUrl}/commit/${hash}`)
+        case 'copySha': return copyText(hash, 'commit hash')
+        case 'copyLink': return copyText(`${githubUrl}/commit/${hash}`, 'link')
       }
     },
   })
@@ -505,8 +514,8 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
           if (confirm(`Delete tag ${chip.name}?\n\nThe local tag only — a tag already pushed stays on the remote.`))
             branchApi({ action: 'deleteTag', tag: chip.name }, 'Delete tag')
           return
-        case 'copyName': return void navigator.clipboard.writeText(chip.name)
-        case 'copyLink': return void navigator.clipboard.writeText(`${githubUrl}/${chip.tag ? 'releases/tag' : 'tree'}/${chip.name}`)
+        case 'copyName': return copyText(chip.name, chip.tag ? 'tag name' : 'branch name')
+        case 'copyLink': return copyText(`${githubUrl}/${chip.tag ? 'releases/tag' : 'tree'}/${chip.name}`, 'link')
       }
     },
   })
@@ -554,9 +563,13 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   // Listed in shortcuts.ts for the Settings dialog — change one, change both.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return // ⌘↓ is "scroll to bottom"
       const t = e.target as HTMLElement
       if (t !== document.body && !t.closest?.('.graphview')) return
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+        e.preventDefault()
+        return live.current.openKeyMenu()
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return // ⌘↓ is "scroll to bottom"
       const next = step(order.length, order.findIndex(o => sameRow(o, selection)), e.key)
       if (next === null) return // no move: let the browser scroll instead
       e.preventDefault()
@@ -585,8 +598,8 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   // these fixed wrappers instead, which read the latest versions through `live` at call
   // time. Updated in a layout effect, not during render, so a render React throws away
   // can't leave a stale closure behind.
-  const live = useRef({ selection, onSelect, openMenu, rowItems, chipItems, checkout, onOpen })
-  useLayoutEffect(() => { live.current = { selection, onSelect, openMenu, rowItems, chipItems, checkout, onOpen } })
+  const live = useRef({ selection, onSelect, openMenu, openKeyMenu, rowItems, chipItems, checkout, onOpen })
+  useLayoutEffect(() => { live.current = { selection, onSelect, openMenu, openKeyMenu, rowItems, chipItems, checkout, onOpen } })
   const rowHandlers = useMemo(() => ({
     select: (hash: string) => {
       const { selection, onSelect } = live.current
@@ -610,11 +623,25 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   }
 
   return (
-    <div className="graphview" ref={listRef}>
+    // A listbox the window-level arrows already drive (see onKey): tabIndex puts it in
+    // the Tab order and makes a row click focus it, aria-activedescendant names the
+    // selected row to screen readers. The Menu key's own contextmenu event lands here,
+    // on the list rather than a row, so it opens the selected row's menu.
+    <div
+      className="graphview"
+      ref={listRef}
+      role="listbox"
+      aria-label="Commits"
+      tabIndex={0}
+      aria-activedescendant={selection ? (selection.kind === 'wip' ? 'row-wip' : `row-${selection.hash}`) : undefined}
+      onContextMenu={e => { if (e.target === e.currentTarget) { e.preventDefault(); openKeyMenu() } }}
+    >
       {showWip && (
         <div
+          id="row-wip"
+          role="option"
+          aria-selected={selection?.kind === 'wip'}
           className={`row wip${selection?.kind === 'wip' ? ' selected' : ''}`}
-          aria-current={selection?.kind === 'wip' || undefined}
           onClick={() => onSelect(selection?.kind === 'wip' ? null : { kind: 'wip' })}
           onContextMenu={e => openMenu(e, wipItems())}
         >
