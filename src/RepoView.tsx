@@ -13,6 +13,7 @@ import type { Worktree } from '../server/worktrees.ts'
 import WorktreeStrip from './WorktreeStrip'
 import { matchLocal, searchStatus, startSearch, stepMatch, type Scope } from './search'
 import { toastErr } from './Toast'
+import { typingIn } from './shortcuts'
 import { getSettings, useSetting } from './settingsStore'
 import { tilde } from './paths'
 
@@ -341,10 +342,8 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
       // a layer above already consumed it: the commit-message editor's Esc, an open
       // context menu's Esc, the terminal's own keys
       if (e.defaultPrevented) return
-      // TEXTAREA as well as INPUT: the commit-message editor is a textarea, and
-      // typing "r" in it must not trigger a refresh
-      const tag = (e.target as HTMLElement).tagName
-      if (e.key === 'r' && !e.metaKey && !e.ctrlKey && tag !== 'INPUT' && tag !== 'TEXTAREA') refresh()
+      // typing "r" in the commit message, a field or the terminal must not refresh
+      if (e.key === 'r' && !e.metaKey && !e.ctrlKey && !typingIn(e.target)) refresh()
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.code === 'KeyJ') {
         e.preventDefault() // keep Chrome's downloads panel closed
         toggleTerm()
