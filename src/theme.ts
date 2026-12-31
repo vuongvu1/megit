@@ -1,6 +1,4 @@
 import { useSyncExternalStore } from 'react'
-import darkHl from 'highlight.js/styles/github-dark.css?raw'
-import lightHl from 'highlight.js/styles/github.css?raw'
 import { nextSwitch, themeAt, toggleOverride, type ThemeOverride } from './settings'
 import { getSettings, setSetting, subscribe } from './settingsStore'
 import { toastInfo } from './Toast'
@@ -22,17 +20,11 @@ let theme = resolve()
 let palette = resolvePalette(theme)
 const listeners = new Set<() => void>()
 
-// Both hljs themes target the same .hljs-* classes, so they can't be
-// static-imported together; one managed <style> holds the active one.
-const hlStyle = document.createElement('style')
-document.head.appendChild(hlStyle)
-
 const apply = () => {
   const root = document.documentElement
   root.dataset.theme = theme
   if (palette === 'default') delete root.dataset.palette
   else root.dataset.palette = palette
-  hlStyle.textContent = theme === 'dark' ? darkHl : lightHl
 }
 apply()
 

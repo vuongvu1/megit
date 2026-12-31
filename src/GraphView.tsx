@@ -1,4 +1,4 @@
-import { Fragment, memo, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react'
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react'
 import type { Commit, StashEntry, StatusEntry, Tracking } from '../server/parse.ts'
 import { api, jsonInit } from './api'
 import ContextMenu, { type MenuItem } from './ContextMenu'
@@ -93,6 +93,8 @@ type Dash = { lane: number; end: boolean } // WIP/stash connector passing throug
 // The refs gutter is its own zone, not part of the row: chips answer for
 // themselves and blank space in it does nothing — same rule the click handler
 // on it already follows, so a right-click beside a chip can't open the row's menu.
+const NO_TRACKING: Tracking = {}
+
 const inert = (e: ReactMouseEvent) => {
   e.preventDefault()
   e.stopPropagation()
@@ -184,10 +186,17 @@ const fmtDate = (unix: number) => {
 function Highlight({ text, q }: { text: string; q?: string }) {
   const parts = q ? splitMatch(text, q) : null
   if (!parts) return text
-  return <>{parts[0]}<mark className="hit">{parts[1]}</mark>{parts[2]}</>
+  // separate boxes so the match can't be ellipsized away; see .hit-pre in styles.css.
+  // dir="ltr" isolates the text from .hit-pre's rtl, which exists only to move the cut.
+  // The whitespace before the match gets its own box: inside the rtl one, bidi rule L1
+  // moves line-final spaces to the left edge, where the cut swallows them.
+  const [, pre, gap] = parts[0].match(/^(.*?)(\s*)$/s)!
+  return <><span className="hit-pre"><span dir="ltr">{pre}</span></span>{gap && <span className="hit-gap">{gap}</span>}<mark className="hit">{parts[1]}</mark><span className="hit-post">{parts[2]}</span></>
 }
 
-function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect, dashes, trail, onCheckout, onChipMenu, onRowMenu, held, home, onOpen, hit }: {
+// memo: a selection change re-renders only the two rows whose `selected` flipped.
+// That holds only while every other prop keeps its identity, see `rowHandlers`.
+const CommitRow = memo(function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect, dashes, trail, onCheckout, onChipMenu, onRowMenu, held, home, onOpen, hit }: {
   repo: string
   c: Commit
   row: LaneRow
@@ -195,7 +204,7 @@ function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect,
   remotes: string[]
   tracking: Tracking
   selected: boolean
-  onSelect: () => void
+  onSelect: (hash: string) => void
   dashes: Dash[]
   trail: TrailRow | null
   onCheckout: (branch: string, fromRemote?: boolean) => void
@@ -212,7 +221,7 @@ function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect,
   const isHead = chips.some(ch => ch.head)
   const why = hit && matchReason(c, hit.q, hit.deep)
   return (
-    <div className={`row${isMerge ? ' merge' : ''}${selected ? ' selected' : ''}`} aria-current={selected || undefined} onClick={onSelect} onContextMenu={e => onRowMenu(e, c.hash)}>
+    <div className={`row${isMerge ? ' merge' : ''}${selected ? ' selected' : ''}`} aria-current={selected || undefined} onClick={() => onSelect(c.hash)} onContextMenu={e => onRowMenu(e, c.hash)}>
       <span className="refs" onClick={e => e.stopPropagation()} onContextMenu={inert}>
         {/* group wrapper so the chips split the cramped width between themselves —
             without it .ref-line competes for the same free space */}
@@ -281,7 +290,7 @@ function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect,
       <span className="hash">{c.hash.slice(0, 7)}</span>
     </div>
   )
-}
+})
 
 // stash node at its chronological row, drawn on a lane free of solid traffic
 // across its whole dotted span (GitKraken-style); lanes crossing the insertion
@@ -554,13 +563,32 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
     listRef.current?.querySelector('.row.selected')?.scrollIntoView({ block: 'nearest' })
   }, [selection])
   // dotted overlays crossing commit row i: WIP → HEAD, plus each stash span insertIdx..endIdx
-  const dashesFor = (i: number): Dash[] => {
+  // memoized per row, not built inline: a fresh array per render would defeat CommitRow's memo
+  const dashRows = useMemo(() => commits.map((_, i): Dash[] => {
     const out: Dash[] = showWip && headIdx >= 0 && i <= headIdx ? [{ lane: wipLane, end: i === headIdx }] : []
     for (const [insertIdx, list] of placements.byRow) {
       for (const p of list) if (insertIdx <= i && i <= p.endIdx) out.push({ lane: p.lane, end: i === p.endIdx })
     }
     return out
-  }
+  }), [commits, showWip, headIdx, placements, wipLane])
+
+  // Stable handlers for the memoized rows. The menus and checkout close over render
+  // state (selection, headBranch, remotes…), so they're rebuilt each render. Rows get
+  // these fixed wrappers instead, which read the latest versions through `live` at call
+  // time. Updated in a layout effect, not during render, so a render React throws away
+  // can't leave a stale closure behind.
+  const live = useRef({ selection, onSelect, openMenu, rowItems, chipItems, checkout, onOpen })
+  useLayoutEffect(() => { live.current = { selection, onSelect, openMenu, rowItems, chipItems, checkout, onOpen } })
+  const rowHandlers = useMemo(() => ({
+    select: (hash: string) => {
+      const { selection, onSelect } = live.current
+      onSelect(selection?.kind === 'commit' && selection.hash === hash ? null : { kind: 'commit', hash })
+    },
+    checkout: (branch: string, fromRemote?: boolean) => live.current.checkout(branch, fromRemote),
+    chipMenu: (e: ReactMouseEvent, chip: RefChip, hash: string) => live.current.openMenu(e, live.current.chipItems(chip, hash)),
+    rowMenu: (e: ReactMouseEvent, hash: string) => live.current.openMenu(e, live.current.rowItems(hash)),
+    open: (path: string) => live.current.onOpen(path),
+  }), [])
   // dotted overlays crossing the stash row at list position k above commit row i:
   // WIP → HEAD, plus stash spans whose row sits higher and whose base lies at/below i
   const stashDashesFor = (i: number, k: number): Dash[] => {
@@ -617,17 +645,19 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
               row={rows[i]}
               width={width}
               remotes={remotes}
-              tracking={tracking}
+              // only rows with ref chips read it: a push or a commit changes the ahead
+              // counts, and that alone must not re-render every row below the chips
+              tracking={c.refs.length ? tracking : NO_TRACKING}
               selected={selection?.kind === 'commit' && selection.hash === c.hash}
-              onSelect={() => onSelect(selection?.kind === 'commit' && selection.hash === c.hash ? null : { kind: 'commit', hash: c.hash })}
-              dashes={dashesFor(i)}
+              onSelect={rowHandlers.select}
+              dashes={dashRows[i]}
               trail={trail ? trail[i] : null}
-              onCheckout={checkout}
-              onChipMenu={(e, chip, hash) => openMenu(e, chipItems(chip, hash))}
-              onRowMenu={(e, hash) => openMenu(e, rowItems(hash))}
+              onCheckout={rowHandlers.checkout}
+              onChipMenu={rowHandlers.chipMenu}
+              onRowMenu={rowHandlers.rowMenu}
               held={held}
               home={home}
-              onOpen={onOpen}
+              onOpen={rowHandlers.open}
               hit={search?.hits.has(c.hash) ? search : null}
             />
           </Fragment>
