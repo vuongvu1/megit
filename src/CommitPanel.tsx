@@ -6,6 +6,7 @@ import type { Selection } from './RepoView'
 import { copyText } from './Toast'
 import { buildTree, type TreeNode } from './tree'
 import { splitStatus, type DiffSide } from './wip'
+import { ask } from './Ask'
 
 const STATUS_COLOR: Record<string, string> = { M: 'var(--modified)', A: 'var(--added)', D: 'var(--danger)', R: 'var(--renamed)', '?': 'var(--added)', U: 'var(--danger)' }
 const COUNT_LABEL: [string, string, string][] = [['M', 'modified', 'var(--modified)'], ['A', 'added', 'var(--added)'], ['D', 'deleted', 'var(--danger)'], ['R', 'renamed', 'var(--renamed)'], ['U', 'conflicted', 'var(--danger)']]
@@ -260,8 +261,8 @@ export default function CommitPanel({ repo, selection, status, file, fileSide, o
     wipPost({ action: 'discard' }, 'Discard', onChanged)
   }
   const stashScope = (scope: 'staged' | 'unstaged') => {
-    const message = prompt(`Stash ${scope} changes as`, `${scope === 'staged' ? 'Staged' : 'Unstaged'} changes on ${branch ?? 'HEAD'}`)
-    if (message !== null) wipPost({ action: 'stash', scope, message }, 'Stash', onChanged)
+    void ask(`Stash ${scope} changes as`, `${scope === 'staged' ? 'Staged' : 'Unstaged'} changes on ${branch ?? 'HEAD'}`)
+      .then(message => { if (message !== null) wipPost({ action: 'stash', scope, message }, 'Stash', onChanged) })
   }
   const commit = () => {
     const message = msg.trim()

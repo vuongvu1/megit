@@ -11,6 +11,8 @@ import { copyText, toastErr } from './Toast'
 import { useAvatar, initials } from './avatar'
 import { tilde } from './paths'
 import { matchReason, splitMatch } from './search'
+import { ask } from './Ask'
+import { refNameError } from './refName'
 
 const ROW = 28
 export const COL = 18
@@ -396,12 +398,8 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   ]
   const wipItems = (): MenuItem[] => [{
     label: 'Stash changes',
-    onClick: () => {
-      // ponytail: native prompt as the naming dialog; nothing is lost on cancel
-      const message = prompt('Stash message', `WIP on ${headBranch ?? 'HEAD'}`)
-      if (message === null) return
-      stashApi({ action: 'push', message }, 'save')
-    },
+    onClick: () => void ask('Stash message', `WIP on ${headBranch ?? 'HEAD'}`)
+      .then(message => { if (message !== null) stashApi({ action: 'push', message }, 'save') }),
   }]
 
   // onBusy refetches on settle; the later fs.watch → SSE refresh is a fingerprint no-op
@@ -446,8 +444,8 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   const commitApi = (body: object, label: string) =>
     onBusy(commitPost(body).catch(err => toastErr(`${label} failed:\n${(err as Error).message}`)))
   const newBranchAt = (hash: string) => {
-    const name = prompt(`New branch at ${hash.slice(0, 7)}`, '')
-    if (name) branchApi({ action: 'create', name, at: hash }, 'Create branch')
+    void ask(`New branch at ${hash.slice(0, 7)}`, '', refNameError)
+      .then(name => { if (name) branchApi({ action: 'create', name, at: hash }, 'Create branch') })
   }
   const rowItems = (hash: string): MenuItem[] => commitMenu({
     isHead: hash === headHash,
@@ -464,11 +462,9 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
         case 'cherry-pick': return void commitApi({ action: 'cherry-pick', hash }, 'Cherry-pick')
         case 'revert': return void commitApi({ action: 'revert', hash }, 'Revert')
         case 'branch': return newBranchAt(hash)
-        case 'tag': {
-          const name = prompt(`New tag at ${short}`, '')
-          if (name) commitApi({ action: 'tag', hash, name }, 'Create tag')
-          return
-        }
+        case 'tag':
+          return void ask(`New tag at ${short}`, '', refNameError)
+            .then(name => { if (name) commitApi({ action: 'tag', hash, name }, 'Create tag') })
         case 'reset-soft': return void commitApi({ action: 'reset', hash, mode: 'soft' }, 'Reset')
         case 'reset-mixed': return void commitApi({ action: 'reset', hash, mode: 'mixed' }, 'Reset')
         case 'reset-hard':
@@ -492,17 +488,13 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
         case 'push': return void branchApi({ action: 'push' }, 'Push')
         case 'merge': return void mergeOrRebase('merge', chipRef(chip))
         case 'rebase': return void mergeOrRebase('rebase', chipRef(chip))
-        case 'upstream': {
-          const upstream = prompt(`Track which remote branch?`, `${remotes[0] ?? 'origin'}/${chip.name}`)
-          if (upstream) branchApi({ action: 'upstream', branch: chip.name, upstream }, 'Set upstream')
-          return
-        }
+        case 'upstream':
+          return void ask('Track which remote branch?', `${remotes[0] ?? 'origin'}/${chip.name}`, refNameError)
+            .then(upstream => { if (upstream) branchApi({ action: 'upstream', branch: chip.name, upstream }, 'Set upstream') })
         case 'create': return newBranchAt(hash)
-        case 'rename': {
-          const name = prompt(`Rename ${chip.name} to`, chip.name)
-          if (name && name !== chip.name) branchApi({ action: 'rename', branch: chip.name, name }, 'Rename')
-          return
-        }
+        case 'rename':
+          return void ask(`Rename ${chip.name} to`, chip.name, refNameError)
+            .then(name => { if (name && name !== chip.name) branchApi({ action: 'rename', branch: chip.name, name }, 'Rename') })
         case 'delete': {
           if (!confirm(`Delete branch ${chip.name}?`)) return
           const del = (force = false) => branchPost({ action: 'delete', branch: chip.name, force })
