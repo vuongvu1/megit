@@ -54,6 +54,8 @@ bundled UI and may change in any release.
 - **Worktree change counts follow the name**, as `name (3)`, instead of sitting in a column the
   delete button pushed out of line. The delete button now floats over the row on hover, so it
   no longer takes room from every name.
+- **Bigger close button on the diff**: 26 px instead of 16 px, the same X as the dialogs, and
+  named "Close diff" for screen readers.
 
 ### Security
 
