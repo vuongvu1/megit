@@ -94,9 +94,12 @@ function readBody(req: IncomingMessage): Promise<unknown> {
   })
 }
 
-function sendFile(file: string, req: Req, res: Res): boolean {
+function sendFile(file: string, req: Req, res: Res, immutable = false): boolean {
   const st = statSync(file, { throwIfNoEntry: false })
   if (!st?.isFile()) return false
+  // vite puts a content hash in every name under /assets/: a new build is a new URL,
+  // so the browser may keep these forever and skip even the 304 round-trip
+  if (immutable) res.set('Cache-Control', 'public, max-age=31536000, immutable')
   // vite fingerprints asset filenames, so a weak validator off size+mtime is
   // enough to keep reloads from re-sending the bundle
   const etag = `W/"${st.size.toString(16)}-${st.mtimeMs.toString(16)}"`
@@ -106,6 +109,27 @@ function sendFile(file: string, req: Req, res: Res): boolean {
   res.set('Content-Length', String(st.size))
   createReadStream(file).pipe(res)
   return true
+}
+
+// The same hosts the Host pin in index.ts accepts, as a browser writes them in Origin.
+export const isLoopbackOrigin = (origin: string) =>
+  /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(origin)
+
+// The Host pin stops DNS rebinding, but not a plain cross-site request: a page on
+// evil.example can POST a form or a text/plain fetch to http://127.0.0.1:3411. Those
+// are CORS "simple" requests, so they go out with no preflight, carry Host
+// 127.0.0.1, and the route's side effect happens even though the page can't read
+// the answer. Browsers always send Origin on such a write, so refuse any write whose
+// Origin isn't loopback. No Origin at all is a local non-browser client (curl), which
+// can already do anything this user can. Reads pass: their answers stay unreadable
+// cross-origin, and the routes behind GET change nothing.
+export const sameOriginOnly: Handler = (req, res, next) => {
+  const origin = req.headers.origin
+  if (req.method !== 'GET' && req.method !== 'HEAD' && origin !== undefined && !isLoopbackOrigin(origin)) {
+    res.status(403).json({ error: 'forbidden origin' })
+    return
+  }
+  next()
 }
 
 // Serves `dir`, falling back to its index.html so client-side routes survive a
@@ -121,7 +145,7 @@ export function serveStatic(dir: string): Handler {
       res.status(403).json({ error: 'forbidden' })
       return
     }
-    if (sendFile(file, req, res)) return
+    if (sendFile(file, req, res, path.startsWith('/assets/'))) return
     if (path.startsWith('/api')) {
       res.status(404).json({ error: 'not found' })
       return

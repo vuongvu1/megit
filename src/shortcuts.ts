@@ -1,10 +1,20 @@
 // Reference only — the dialog renders this, nothing dispatches from it. The six
 // handlers keep their own inline key checks (theme.ts, RepoView.tsx,
 // GraphView.tsx, TerminalPanel.tsx, CommitPanel.tsx); each carries a comment
-// pointing back here. Rebinding was considered and rejected: a runtime matcher
+// pointing back here. A bare-key one asks typingIn() below whether to stand aside. Rebinding was considered and rejected: a runtime matcher
 // would have to sit in TerminalPanel's ⌘-passthrough filter, which decides what
 // reaches the shell.
 export type Shortcut = { keys: string; label: string; group: string }
+
+// The one guard a bare-key shortcut needs: is this key going into something the
+// user types in? Text fields, <select> type-ahead, contenteditable, and the
+// terminal (xterm reads keys through a hidden textarea). Chords with ⌘/Ctrl don't
+// ask: they mean the same thing in a field. An open dialog doesn't either: it stops
+// every key itself (Dialog.tsx). Duck-typed on purpose, so it tests without a DOM.
+export const typingIn = (t: EventTarget | null) => {
+  const el = t as { tagName?: string; isContentEditable?: boolean } | null
+  return !!el && (el.isContentEditable === true || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName ?? ''))
+}
 
 // 'Mod' is ⌘ on mac, Ctrl elsewhere — the handler accepts either. 'Meta' is ⌘
 // only: TerminalPanel's filter requires metaKey and excludes ctrlKey on purpose,
@@ -24,6 +34,7 @@ export const SHORTCUTS: Shortcut[] = [
   { group: 'Commit', keys: 'Escape', label: 'Cancel message edit' },
   { group: 'View', keys: 'r', label: 'Refresh (outside a text field)' },
   { group: 'View', keys: 'Mod+Shift+0', label: 'Toggle light / dark theme' },
+  { group: 'View', keys: 'Escape', label: 'Close diff' },
   { group: 'Dialogs', keys: 'Escape', label: 'Close dialog' },
   // Same table, mouse half: the gestures are discoverable only from a chip's
   // title attribute otherwise, and nothing at all announces the row menus.

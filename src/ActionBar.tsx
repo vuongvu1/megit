@@ -4,6 +4,8 @@ import { api, jsonInit } from './api'
 import { toolbar, type ToolbarAction } from './toolbar'
 import { toastErr } from './Toast'
 import ContextMenu from './ContextMenu'
+import { ask } from './Ask'
+import { refNameError } from './refName'
 
 // same 16-grid, 1.5-stroke glyphs as the commit panel's icons
 const icon = (d: string) => () => (
@@ -77,15 +79,13 @@ export default function ActionBar({ repo, commits, branch, remotes, stashes, dir
       case 'pull': return void post('branch', { action: 'pull' }, 'Pull')
       case 'push': return void post('branch', { action: 'push' }, 'Push')
       case 'branch': {
-        // ponytail: native prompt as the naming dialog, as the chip menu does
-        const name = prompt(`New branch at ${head!.hash.slice(0, 7)}`, '')
-        if (name) post('branch', { action: 'create', name, at: head!.hash }, 'Create branch')
-        return
+        const at = head!.hash
+        return void ask(`New branch at ${at.slice(0, 7)}`, '', refNameError)
+          .then(name => { if (name) post('branch', { action: 'create', name, at }, 'Create branch') })
       }
       case 'stash': {
-        const message = prompt('Stash message', `WIP on ${branch.head ?? 'HEAD'}`)
-        if (message === null) return
-        return void post('stash', { action: 'push', message }, 'Stash save')
+        return void ask('Stash message', `WIP on ${branch.head ?? 'HEAD'}`)
+          .then(message => { if (message !== null) post('stash', { action: 'push', message }, 'Stash save') })
       }
       case 'pop':
         // stashes arrive in `git stash list` order, so [0] is stash@{0}

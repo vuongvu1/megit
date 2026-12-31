@@ -4,6 +4,7 @@ import TabBar from './TabBar'
 import DirBrowser from './DirBrowser'
 import RepoView from './RepoView'
 import Toasts, { toastErr } from './Toast'
+import AskHost from './Ask'
 import Settings from './SettingsDialog'
 
 // hasTerminal is server-reported: node-pty is optional and has no Linux prebuild
@@ -86,6 +87,7 @@ export default function App() {
         )
         : <div className="empty">No repository open — add one with “+”</div>}
       <Toasts />
+      <AskHost />
     </div>
   )
 }

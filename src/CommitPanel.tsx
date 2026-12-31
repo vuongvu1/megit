@@ -3,8 +3,10 @@ import type { CommitMeta, StatusEntry } from '../server/parse.ts'
 import { api, jsonInit } from './api'
 import { useAvatar, initials } from './avatar'
 import type { Selection } from './RepoView'
+import { copyText } from './Toast'
 import { buildTree, type TreeNode } from './tree'
 import { splitStatus, type DiffSide } from './wip'
+import { ask } from './Ask'
 
 const STATUS_COLOR: Record<string, string> = { M: 'var(--modified)', A: 'var(--added)', D: 'var(--danger)', R: 'var(--renamed)', '?': 'var(--added)', U: 'var(--danger)' }
 const COUNT_LABEL: [string, string, string][] = [['M', 'modified', 'var(--modified)'], ['A', 'added', 'var(--added)'], ['D', 'deleted', 'var(--danger)'], ['R', 'renamed', 'var(--renamed)'], ['U', 'conflicted', 'var(--danger)']]
@@ -259,8 +261,8 @@ export default function CommitPanel({ repo, selection, status, file, fileSide, o
     wipPost({ action: 'discard' }, 'Discard', onChanged)
   }
   const stashScope = (scope: 'staged' | 'unstaged') => {
-    const message = prompt(`Stash ${scope} changes as`, `${scope === 'staged' ? 'Staged' : 'Unstaged'} changes on ${branch ?? 'HEAD'}`)
-    if (message !== null) wipPost({ action: 'stash', scope, message }, 'Stash', onChanged)
+    void ask(`Stash ${scope} changes as`, `${scope === 'staged' ? 'Staged' : 'Unstaged'} changes on ${branch ?? 'HEAD'}`)
+      .then(message => { if (message !== null) wipPost({ action: 'stash', scope, message }, 'Stash', onChanged) })
   }
   const commit = () => {
     const message = msg.trim()
@@ -354,7 +356,8 @@ export default function CommitPanel({ repo, selection, status, file, fileSide, o
                   onChange={e => setDraft(e.target.value)}
                   // Listed in shortcuts.ts for the Settings dialog — change one, change both.
                   onKeyDown={e => {
-                    if (e.key === 'Escape') setDraft(null)
+                    // consumed: RepoView's window Esc must not also close the diff or search
+                    if (e.key === 'Escape') { e.preventDefault(); setDraft(null) }
                     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) save()
                   }}
                 />
@@ -369,7 +372,7 @@ export default function CommitPanel({ repo, selection, status, file, fileSide, o
           <div className="commit-people">
             <Person repo={repo} name={meta.author} email={meta.authorEmail} verb="authored" date={meta.authorDate} />
             {coAuthored && <Person repo={repo} name={meta.committer} email={meta.committerEmail} verb="committed" date={meta.commitDate} />}
-            <span className="commit-hash" title={selection.hash} onClick={() => navigator.clipboard.writeText(selection.hash)}>{selection.hash.slice(0, 7)}</span>
+            <button className="commit-hash" title={`Copy ${selection.hash}`} onClick={() => copyText(selection.hash, 'commit hash')}>{selection.hash.slice(0, 7)}</button>
           </div>
         </>
       )}

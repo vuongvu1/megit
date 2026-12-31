@@ -13,11 +13,12 @@ import type { Worktree } from '../server/worktrees.ts'
 import WorktreeStrip from './WorktreeStrip'
 import { matchLocal, searchStatus, startSearch, stepMatch, type Scope } from './search'
 import { toastErr } from './Toast'
+import { typingIn } from './shortcuts'
 import { getSettings, useSetting } from './settingsStore'
 import { tilde } from './paths'
 
-// diff2html + highlight.js (~1 MB, 82% of the old main bundle) stay out until a
-// file is actually clicked; xterm.js + panel likewise until the terminal opens
+// diff2html + highlight.js (~335 kB: diff2html's slim build, 51 languages) stay
+// out until a file is actually clicked; xterm.js + panel likewise until the terminal opens
 const DiffView = lazy(() => import('./DiffView'))
 const TerminalPanel = lazy(() => import('./TerminalPanel'))
 // its own chunk, not folded into DiffView's: opening a conflicted file must not
@@ -56,6 +57,11 @@ const NO_BRANCH: BranchHeader = { head: null, upstream: null, ahead: 0, behind: 
 
 type Operation = { kind: OpKind; label: string }
 
+// Row geometry outside the refs and graph columns: 8px padding each side, four 8px
+// gaps, then date (~50px at its widest, "11mo ago") and hash (7 chars, ~42px).
+const ROW_FIXED = 8 + 8 + 4 * 8 + 50 + 42
+const SUBJECT_MIN = 160
+
 export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerminal }: { repo: string; home: string; linked: boolean; onOpen: (path: string) => void; onRemove: () => void; hasTerminal: boolean }) {
   const [commits, setCommits] = useState<Commit[]>([])
   const [hasMore, setHasMore] = useState(false)
@@ -88,6 +94,19 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
   const [graphColMax, setGraphColMax] = useState(() => Number(localStorage.getItem('megit-graph-col-max')) || 240)
   const [lanes, setLanes] = useState(1)
   const graphColW = Math.min(graphColMax, Math.max(24, lanes * COL + 8)) // + .graph-col padding
+  // The subject is the column people actually read, so it keeps at least SUBJECT_MIN px.
+  // When the pane is too narrow for that (detail panel open, small window), the refs column
+  // gives way first: its chips already truncate their names. This only changes what is
+  // drawn. The stored width stays as set, and widening the window brings it back.
+  const [paneW, setPaneW] = useState(0)
+  // a callback ref, not an effect: the pane isn't mounted while the error screen shows
+  const observePane = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setPaneW(e.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const refsFit = paneW ? Math.max(40, Math.min(refsW, paneW - graphColW - ROW_FIXED - SUBJECT_MIN)) : refsW
   // 0 = closed; every ⌘F bumps it, which re-focuses and selects the input. One number
   // instead of an `open` boolean plus a separate focus nonce.
   const [searchSeq, setSearchSeq] = useState(0)
@@ -320,10 +339,11 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
   // Listed in shortcuts.ts for the Settings dialog — change one, change both.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // TEXTAREA as well as INPUT: the commit-message editor is a textarea, and
-      // typing "r" in it must not trigger a refresh
-      const tag = (e.target as HTMLElement).tagName
-      if (e.key === 'r' && !e.metaKey && !e.ctrlKey && tag !== 'INPUT' && tag !== 'TEXTAREA') refresh()
+      // a layer above already consumed it: the commit-message editor's Esc, an open
+      // context menu's Esc, the terminal's own keys
+      if (e.defaultPrevented) return
+      // typing "r" in the commit message, a field or the terminal must not refresh
+      if (e.key === 'r' && !e.metaKey && !e.ctrlKey && !typingIn(e.target)) refresh()
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.code === 'KeyJ') {
         e.preventDefault() // keep Chrome's downloads panel closed
         toggleTerm()
@@ -333,12 +353,16 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
         openSearch()
       }
       // on the window, not the input: Esc has to close the bar even after focus moved
-      // to a row or the commit panel
-      if (e.key === 'Escape' && searchSeq > 0) closeSearch()
+      // to a row or the commit panel. One layer per press, topmost first: the diff
+      // overlay sits over the graph, the search bar under it.
+      if (e.key === 'Escape') {
+        if (file) setFile(null)
+        else if (searchSeq > 0) closeSearch()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [refresh, toggleTerm, searchSeq, openSearch, closeSearch])
+  }, [refresh, toggleTerm, searchSeq, openSearch, closeSearch, file])
 
   // pointer capture keeps drag events on the splitter — no window listeners to clean up
   const onSplitDown = (e: ReactPointerEvent<HTMLDivElement>) => {
@@ -363,7 +387,7 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
   const onGraphColMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
     const r = e.currentTarget.parentElement!.getBoundingClientRect()
-    const w = Math.min(500, Math.max(24, e.clientX - r.left - refsW - 20))
+    const w = Math.min(500, Math.max(24, e.clientX - r.left - refsFit - 20))
     setGraphColMax(w)
     localStorage.setItem('megit-graph-col-max', String(w))
   }
@@ -558,10 +582,10 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
       <div className="panes-row">
       <WorktreeStrip repo={repo} worktrees={worktrees} home={home} onOpen={onOpen} onBusy={spinWhile} onRemoved={loadWorktrees} />
       <div className="panes" style={{ '--graph-w': selection ? `${graphPct}%` : '100%' } as CSSProperties}>
-        <div className={busy ? 'graph-pane busy' : 'graph-pane'} style={{ '--refs-w': `${refsW}px`, '--graph-col-w': `${graphColW}px` } as CSSProperties}>
+        <div ref={observePane} className={busy ? 'graph-pane busy' : 'graph-pane'} style={{ '--refs-w': `${refsFit}px`, '--graph-col-w': `${graphColW}px` } as CSSProperties}>
           <GraphView repo={repo} commits={commits} status={status} remotes={remotes} tracking={tracking} onLanes={setLanes} stashes={stashes} githubUrl={githubUrl} selection={selection} onSelect={setSelection} onLoadMore={loadMore} hasMore={hasMore} onBusy={spinWhile} held={held} home={home} onOpen={openWt} search={search} />
-          <div className="col-splitter" style={{ left: refsW + 9 }} onPointerDown={onSplitDown} onPointerMove={onRefsMove} />
-          <div className="col-splitter" style={{ left: refsW + graphColW + 17 }} onPointerDown={onSplitDown} onPointerMove={onGraphColMove} />
+          <div className="col-splitter" style={{ left: refsFit + 9 }} onPointerDown={onSplitDown} onPointerMove={onRefsMove} />
+          <div className="col-splitter" style={{ left: refsFit + graphColW + 17 }} onPointerDown={onSplitDown} onPointerMove={onGraphColMove} />
           {file && selection && (() => {
             // a conflicted file gets the resolver in the same slot the diff uses —
             // the file list, the graph and the keyboard nav all keep working
@@ -573,7 +597,12 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
                   {conflicted
                     ? <span className="diff-side conflict">conflicted</span>
                     : file.side && <span className="diff-side">{file.side === 'staged' ? 'staged' : 'unstaged'}</span>}
-                  <button className="diff-close" onClick={() => setFile(null)} title="Close diff">✕</button>
+                  {/* icon-only, so the aria-label names it; same X as the dialogs' close */}
+                  <button className="diff-close" onClick={() => setFile(null)} title="Close diff" aria-label="Close diff">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+                      <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+                    </svg>
+                  </button>
                 </div>
                 <Suspense fallback={<div className="diffview empty">Loading…</div>}>
                   {conflicted

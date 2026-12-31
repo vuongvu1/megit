@@ -24,12 +24,30 @@ const loads = (url: string) =>
     img.src = url
   })
 
+// Gravatar misses, by hash, kept for a week across reloads. Each miss is a 404 the
+// console logs whatever we do (an <img> error can't be silenced), so asking again on
+// every reload buried real errors under one line per author, and cost a request each.
+const MISS_KEY = 'megit-avatar-miss'
+const MISS_TTL = 7 * 864e5
+const misses: Record<string, number> = (() => {
+  try { return JSON.parse(localStorage.getItem(MISS_KEY) ?? '{}') } catch { return {} }
+})()
+
 async function gravatar(email: string): Promise<string | null> {
   const bytes = new TextEncoder().encode(email.trim().toLowerCase())
   const digest = await crypto.subtle.digest('SHA-256', bytes)
   const hex = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('')
+  if (Date.now() - (misses[hex] ?? 0) < MISS_TTL) return null
   const url = `https://gravatar.com/avatar/${hex}?d=404&s=48`
-  return (await loads(url)) ? url : null
+  if (await loads(url)) return url
+  // an <img> can't tell a 404 from no network, so a miss only counts while online.
+  // ponytail: onLine misses captive portals and dead DNS (a week of initials then)
+  if (!navigator.onLine) return null
+  const now = Date.now()
+  misses[hex] = now
+  for (const k in misses) if (now - misses[k] >= MISS_TTL) delete misses[k]
+  localStorage.setItem(MISS_KEY, JSON.stringify(misses))
+  return null
 }
 
 // GitHub profile photo (server-resolved) -> gravatar -> null (initials)

@@ -1,16 +1,18 @@
-import { Fragment, memo, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react'
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from 'react'
 import type { Commit, StashEntry, StatusEntry, Tracking } from '../server/parse.ts'
 import { api, jsonInit } from './api'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { branchMenu, chipRef, conflictPrompt, type RefChip } from './branchMenu'
-import { commitMenu } from './commitMenu'
+import { commitMenu, headAncestors } from './commitMenu'
 import { layout, stashSlot, activeTrail, type LaneRow, type TrailRow } from './lanes'
 import { rowOrder, sameRow, step } from './rowNav'
 import type { Selection } from './RepoView'
-import { toastErr } from './Toast'
+import { copyText, toastErr } from './Toast'
 import { useAvatar, initials } from './avatar'
 import { tilde } from './paths'
 import { matchReason, splitMatch } from './search'
+import { ask } from './Ask'
+import { refNameError } from './refName'
 
 const ROW = 28
 export const COL = 18
@@ -91,6 +93,8 @@ type Dash = { lane: number; end: boolean } // WIP/stash connector passing throug
 // The refs gutter is its own zone, not part of the row: chips answer for
 // themselves and blank space in it does nothing — same rule the click handler
 // on it already follows, so a right-click beside a chip can't open the row's menu.
+const NO_TRACKING: Tracking = {}
+
 const inert = (e: ReactMouseEvent) => {
   e.preventDefault()
   e.stopPropagation()
@@ -182,10 +186,17 @@ const fmtDate = (unix: number) => {
 function Highlight({ text, q }: { text: string; q?: string }) {
   const parts = q ? splitMatch(text, q) : null
   if (!parts) return text
-  return <>{parts[0]}<mark className="hit">{parts[1]}</mark>{parts[2]}</>
+  // separate boxes so the match can't be ellipsized away; see .hit-pre in styles.css.
+  // dir="ltr" isolates the text from .hit-pre's rtl, which exists only to move the cut.
+  // The whitespace before the match gets its own box: inside the rtl one, bidi rule L1
+  // moves line-final spaces to the left edge, where the cut swallows them.
+  const [, pre, gap] = parts[0].match(/^(.*?)(\s*)$/s)!
+  return <><span className="hit-pre"><span dir="ltr">{pre}</span></span>{gap && <span className="hit-gap">{gap}</span>}<mark className="hit">{parts[1]}</mark><span className="hit-post">{parts[2]}</span></>
 }
 
-function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect, dashes, trail, onCheckout, onChipMenu, onRowMenu, held, home, onOpen, hit }: {
+// memo: a selection change re-renders only the two rows whose `selected` flipped.
+// That holds only while every other prop keeps its identity, see `rowHandlers`.
+const CommitRow = memo(function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect, dashes, trail, onCheckout, onChipMenu, onRowMenu, held, home, onOpen, hit }: {
   repo: string
   c: Commit
   row: LaneRow
@@ -193,7 +204,7 @@ function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect,
   remotes: string[]
   tracking: Tracking
   selected: boolean
-  onSelect: () => void
+  onSelect: (hash: string) => void
   dashes: Dash[]
   trail: TrailRow | null
   onCheckout: (branch: string, fromRemote?: boolean) => void
@@ -210,7 +221,7 @@ function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect,
   const isHead = chips.some(ch => ch.head)
   const why = hit && matchReason(c, hit.q, hit.deep)
   return (
-    <div className={`row${isMerge ? ' merge' : ''}${selected ? ' selected' : ''}`} aria-current={selected || undefined} onClick={onSelect} onContextMenu={e => onRowMenu(e, c.hash)}>
+    <div id={`row-${c.hash}`} role="option" aria-selected={selected} className={`row${isMerge ? ' merge' : ''}${selected ? ' selected' : ''}`} onClick={() => onSelect(c.hash)} onContextMenu={e => onRowMenu(e, c.hash)}>
       <span className="refs" onClick={e => e.stopPropagation()} onContextMenu={inert}>
         {/* group wrapper so the chips split the cramped width between themselves —
             without it .ref-line competes for the same free space */}
@@ -279,7 +290,7 @@ function CommitRow({ repo, c, row, width, remotes, tracking, selected, onSelect,
       <span className="hash">{c.hash.slice(0, 7)}</span>
     </div>
   )
-}
+})
 
 // stash node at its chronological row, drawn on a lane free of solid traffic
 // across its whole dotted span (GitKraken-style); lanes crossing the insertion
@@ -300,7 +311,7 @@ function StashRow({ s, lane, passRow, width, dashes, trailLane, selected, onSele
   const sc = color(lane)
   const solids = [...new Set([...passRow.incoming, ...passRow.through])]
   return (
-    <div className={`row stash${selected ? ' selected' : ''}`} aria-current={selected || undefined} onClick={onSelect} onContextMenu={onMenu}>
+    <div id={`row-${s.hash}`} role="option" aria-selected={selected} className={`row stash${selected ? ' selected' : ''}`} onClick={onSelect} onContextMenu={onMenu}>
       <span className="refs" onClick={e => e.stopPropagation()} onContextMenu={inert} />
       <span className="graph-col">
         <svg width={width} height={ROW} className="graph-cell">
@@ -349,6 +360,11 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   const headIdx = useMemo(() => commits.findIndex(c => c.refs.some(r => r === 'HEAD' || r.startsWith('HEAD -> '))), [commits])
   const headHash = headIdx >= 0 ? commits[headIdx].hash : undefined
   const headBranch = (headIdx >= 0 && commits[headIdx].refs.find(r => r.startsWith('HEAD -> '))?.slice(8)) || null
+  // built lazily, on the first menu opened after commits change: no cost per render
+  const ancestors = useMemo(() => {
+    let set: Set<string> | null | undefined
+    return () => (set === undefined ? (set = headAncestors(commits, headIdx)) : set)
+  }, [commits, headIdx])
   const showWip = status.length > 0
   // items are built at open time, so the menu itself stays generic — commit and
   // branch menus are a different array through the same openMenu
@@ -356,6 +372,15 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   const openMenu = (e: ReactMouseEvent, items: MenuItem[]) => {
     e.preventDefault()
     setMenu({ x: e.clientX, y: e.clientY, items })
+  }
+  // Shift+F10 / the Menu key: the selected row's menu, under its subject
+  const openKeyMenu = () => {
+    const el = listRef.current?.querySelector('.row.selected')
+    if (!el || !selection) return
+    const r = (el.querySelector('.subject') ?? el).getBoundingClientRect()
+    const stash = selection.kind === 'commit' && stashes.find(s => s.hash === selection.hash)
+    const items = selection.kind === 'wip' ? wipItems() : stash ? stashItems(stash) : rowItems(selection.hash)
+    setMenu({ x: r.left, y: r.bottom, items })
   }
   const stashApi = (body: object, label: string) =>
     onBusy(api(`/api/stash?repo=${encodeURIComponent(repo)}`, jsonInit('POST', body))
@@ -373,12 +398,8 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   ]
   const wipItems = (): MenuItem[] => [{
     label: 'Stash changes',
-    onClick: () => {
-      // ponytail: native prompt as the naming dialog; nothing is lost on cancel
-      const message = prompt('Stash message', `WIP on ${headBranch ?? 'HEAD'}`)
-      if (message === null) return
-      stashApi({ action: 'push', message }, 'save')
-    },
+    onClick: () => void ask('Stash message', `WIP on ${headBranch ?? 'HEAD'}`)
+      .then(message => { if (message !== null) stashApi({ action: 'push', message }, 'save') }),
   }]
 
   // onBusy refetches on settle; the later fs.watch → SSE refresh is a fingerprint no-op
@@ -423,13 +444,14 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   const commitApi = (body: object, label: string) =>
     onBusy(commitPost(body).catch(err => toastErr(`${label} failed:\n${(err as Error).message}`)))
   const newBranchAt = (hash: string) => {
-    const name = prompt(`New branch at ${hash.slice(0, 7)}`, '')
-    if (name) branchApi({ action: 'create', name, at: hash }, 'Create branch')
+    void ask(`New branch at ${hash.slice(0, 7)}`, '', refNameError)
+      .then(name => { if (name) branchApi({ action: 'create', name, at: hash }, 'Create branch') })
   }
   const rowItems = (hash: string): MenuItem[] => commitMenu({
     isHead: hash === headHash,
     current: headBranch,
     canLink: !!githubUrl,
+    inHead: ancestors()?.has(hash),
     run: action => {
       const short = hash.slice(0, 7)
       switch (action) {
@@ -440,19 +462,17 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
         case 'cherry-pick': return void commitApi({ action: 'cherry-pick', hash }, 'Cherry-pick')
         case 'revert': return void commitApi({ action: 'revert', hash }, 'Revert')
         case 'branch': return newBranchAt(hash)
-        case 'tag': {
-          const name = prompt(`New tag at ${short}`, '')
-          if (name) commitApi({ action: 'tag', hash, name }, 'Create tag')
-          return
-        }
+        case 'tag':
+          return void ask(`New tag at ${short}`, '', refNameError)
+            .then(name => { if (name) commitApi({ action: 'tag', hash, name }, 'Create tag') })
         case 'reset-soft': return void commitApi({ action: 'reset', hash, mode: 'soft' }, 'Reset')
         case 'reset-mixed': return void commitApi({ action: 'reset', hash, mode: 'mixed' }, 'Reset')
         case 'reset-hard':
           if (confirm(`Reset ${headBranch} to ${short} and discard changes?\n\nCommits after ${short} leave the branch (reflog keeps them). Uncommitted work goes to a stash first.`))
             commitApi({ action: 'reset', hash, mode: 'hard' }, 'Reset')
           return
-        case 'copySha': return void navigator.clipboard.writeText(hash)
-        case 'copyLink': return void navigator.clipboard.writeText(`${githubUrl}/commit/${hash}`)
+        case 'copySha': return copyText(hash, 'commit hash')
+        case 'copyLink': return copyText(`${githubUrl}/commit/${hash}`, 'link')
       }
     },
   })
@@ -460,6 +480,7 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
     current: headBranch,
     hasRemote: remotes.length > 0,
     canLink: !!githubUrl,
+    merged: ancestors()?.has(hash),
     run: action => {
       switch (action) {
         case 'checkout': return checkout(chip.name, !chip.local)
@@ -467,17 +488,13 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
         case 'push': return void branchApi({ action: 'push' }, 'Push')
         case 'merge': return void mergeOrRebase('merge', chipRef(chip))
         case 'rebase': return void mergeOrRebase('rebase', chipRef(chip))
-        case 'upstream': {
-          const upstream = prompt(`Track which remote branch?`, `${remotes[0] ?? 'origin'}/${chip.name}`)
-          if (upstream) branchApi({ action: 'upstream', branch: chip.name, upstream }, 'Set upstream')
-          return
-        }
+        case 'upstream':
+          return void ask('Track which remote branch?', `${remotes[0] ?? 'origin'}/${chip.name}`, refNameError)
+            .then(upstream => { if (upstream) branchApi({ action: 'upstream', branch: chip.name, upstream }, 'Set upstream') })
         case 'create': return newBranchAt(hash)
-        case 'rename': {
-          const name = prompt(`Rename ${chip.name} to`, chip.name)
-          if (name && name !== chip.name) branchApi({ action: 'rename', branch: chip.name, name }, 'Rename')
-          return
-        }
+        case 'rename':
+          return void ask(`Rename ${chip.name} to`, chip.name, refNameError)
+            .then(name => { if (name && name !== chip.name) branchApi({ action: 'rename', branch: chip.name, name }, 'Rename') })
         case 'delete': {
           if (!confirm(`Delete branch ${chip.name}?`)) return
           const del = (force = false) => branchPost({ action: 'delete', branch: chip.name, force })
@@ -496,8 +513,8 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
           if (confirm(`Delete tag ${chip.name}?\n\nThe local tag only — a tag already pushed stays on the remote.`))
             branchApi({ action: 'deleteTag', tag: chip.name }, 'Delete tag')
           return
-        case 'copyName': return void navigator.clipboard.writeText(chip.name)
-        case 'copyLink': return void navigator.clipboard.writeText(`${githubUrl}/${chip.tag ? 'releases/tag' : 'tree'}/${chip.name}`)
+        case 'copyName': return copyText(chip.name, chip.tag ? 'tag name' : 'branch name')
+        case 'copyLink': return copyText(`${githubUrl}/${chip.tag ? 'releases/tag' : 'tree'}/${chip.name}`, 'link')
       }
     },
   })
@@ -545,9 +562,13 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   // Listed in shortcuts.ts for the Settings dialog — change one, change both.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return // ⌘↓ is "scroll to bottom"
       const t = e.target as HTMLElement
       if (t !== document.body && !t.closest?.('.graphview')) return
+      if (e.key === 'ContextMenu' || (e.shiftKey && e.key === 'F10')) {
+        e.preventDefault()
+        return live.current.openKeyMenu()
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return // ⌘↓ is "scroll to bottom"
       const next = step(order.length, order.findIndex(o => sameRow(o, selection)), e.key)
       if (next === null) return // no move: let the browser scroll instead
       e.preventDefault()
@@ -562,13 +583,32 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
     listRef.current?.querySelector('.row.selected')?.scrollIntoView({ block: 'nearest' })
   }, [selection])
   // dotted overlays crossing commit row i: WIP → HEAD, plus each stash span insertIdx..endIdx
-  const dashesFor = (i: number): Dash[] => {
+  // memoized per row, not built inline: a fresh array per render would defeat CommitRow's memo
+  const dashRows = useMemo(() => commits.map((_, i): Dash[] => {
     const out: Dash[] = showWip && headIdx >= 0 && i <= headIdx ? [{ lane: wipLane, end: i === headIdx }] : []
     for (const [insertIdx, list] of placements.byRow) {
       for (const p of list) if (insertIdx <= i && i <= p.endIdx) out.push({ lane: p.lane, end: i === p.endIdx })
     }
     return out
-  }
+  }), [commits, showWip, headIdx, placements, wipLane])
+
+  // Stable handlers for the memoized rows. The menus and checkout close over render
+  // state (selection, headBranch, remotes…), so they're rebuilt each render. Rows get
+  // these fixed wrappers instead, which read the latest versions through `live` at call
+  // time. Updated in a layout effect, not during render, so a render React throws away
+  // can't leave a stale closure behind.
+  const live = useRef({ selection, onSelect, openMenu, openKeyMenu, rowItems, chipItems, checkout, onOpen })
+  useLayoutEffect(() => { live.current = { selection, onSelect, openMenu, openKeyMenu, rowItems, chipItems, checkout, onOpen } })
+  const rowHandlers = useMemo(() => ({
+    select: (hash: string) => {
+      const { selection, onSelect } = live.current
+      onSelect(selection?.kind === 'commit' && selection.hash === hash ? null : { kind: 'commit', hash })
+    },
+    checkout: (branch: string, fromRemote?: boolean) => live.current.checkout(branch, fromRemote),
+    chipMenu: (e: ReactMouseEvent, chip: RefChip, hash: string) => live.current.openMenu(e, live.current.chipItems(chip, hash)),
+    rowMenu: (e: ReactMouseEvent, hash: string) => live.current.openMenu(e, live.current.rowItems(hash)),
+    open: (path: string) => live.current.onOpen(path),
+  }), [])
   // dotted overlays crossing the stash row at list position k above commit row i:
   // WIP → HEAD, plus stash spans whose row sits higher and whose base lies at/below i
   const stashDashesFor = (i: number, k: number): Dash[] => {
@@ -582,11 +622,25 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   }
 
   return (
-    <div className="graphview" ref={listRef}>
+    // A listbox the window-level arrows already drive (see onKey): tabIndex puts it in
+    // the Tab order and makes a row click focus it, aria-activedescendant names the
+    // selected row to screen readers. The Menu key's own contextmenu event lands here,
+    // on the list rather than a row, so it opens the selected row's menu.
+    <div
+      className="graphview"
+      ref={listRef}
+      role="listbox"
+      aria-label="Commits"
+      tabIndex={0}
+      aria-activedescendant={selection ? (selection.kind === 'wip' ? 'row-wip' : `row-${selection.hash}`) : undefined}
+      onContextMenu={e => { if (e.target === e.currentTarget) { e.preventDefault(); openKeyMenu() } }}
+    >
       {showWip && (
         <div
+          id="row-wip"
+          role="option"
+          aria-selected={selection?.kind === 'wip'}
           className={`row wip${selection?.kind === 'wip' ? ' selected' : ''}`}
-          aria-current={selection?.kind === 'wip' || undefined}
           onClick={() => onSelect(selection?.kind === 'wip' ? null : { kind: 'wip' })}
           onContextMenu={e => openMenu(e, wipItems())}
         >
@@ -625,17 +679,19 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
               row={rows[i]}
               width={width}
               remotes={remotes}
-              tracking={tracking}
+              // only rows with ref chips read it: a push or a commit changes the ahead
+              // counts, and that alone must not re-render every row below the chips
+              tracking={c.refs.length ? tracking : NO_TRACKING}
               selected={selection?.kind === 'commit' && selection.hash === c.hash}
-              onSelect={() => onSelect(selection?.kind === 'commit' && selection.hash === c.hash ? null : { kind: 'commit', hash: c.hash })}
-              dashes={dashesFor(i)}
+              onSelect={rowHandlers.select}
+              dashes={dashRows[i]}
               trail={trail ? trail[i] : null}
-              onCheckout={checkout}
-              onChipMenu={(e, chip, hash) => openMenu(e, chipItems(chip, hash))}
-              onRowMenu={(e, hash) => openMenu(e, rowItems(hash))}
+              onCheckout={rowHandlers.checkout}
+              onChipMenu={rowHandlers.chipMenu}
+              onRowMenu={rowHandlers.rowMenu}
               held={held}
               home={home}
-              onOpen={onOpen}
+              onOpen={rowHandlers.open}
               hit={search?.hits.has(c.hash) ? search : null}
             />
           </Fragment>
