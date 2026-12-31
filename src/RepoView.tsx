@@ -56,6 +56,11 @@ const NO_BRANCH: BranchHeader = { head: null, upstream: null, ahead: 0, behind: 
 
 type Operation = { kind: OpKind; label: string }
 
+// Row geometry outside the refs and graph columns: 8px padding each side, four 8px
+// gaps, then date (~50px at its widest, "11mo ago") and hash (7 chars, ~42px).
+const ROW_FIXED = 8 + 8 + 4 * 8 + 50 + 42
+const SUBJECT_MIN = 160
+
 export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerminal }: { repo: string; home: string; linked: boolean; onOpen: (path: string) => void; onRemove: () => void; hasTerminal: boolean }) {
   const [commits, setCommits] = useState<Commit[]>([])
   const [hasMore, setHasMore] = useState(false)
@@ -88,6 +93,19 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
   const [graphColMax, setGraphColMax] = useState(() => Number(localStorage.getItem('megit-graph-col-max')) || 240)
   const [lanes, setLanes] = useState(1)
   const graphColW = Math.min(graphColMax, Math.max(24, lanes * COL + 8)) // + .graph-col padding
+  // The subject is the column people actually read, so it keeps at least SUBJECT_MIN px.
+  // When the pane is too narrow for that (detail panel open, small window), the refs column
+  // gives way first: its chips already truncate their names. This only changes what is
+  // drawn. The stored width stays as set, and widening the window brings it back.
+  const [paneW, setPaneW] = useState(0)
+  // a callback ref, not an effect: the pane isn't mounted while the error screen shows
+  const observePane = useCallback((el: HTMLDivElement | null) => {
+    if (!el) return
+    const ro = new ResizeObserver(([e]) => setPaneW(e.contentRect.width))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const refsFit = paneW ? Math.max(40, Math.min(refsW, paneW - graphColW - ROW_FIXED - SUBJECT_MIN)) : refsW
   // 0 = closed; every ⌘F bumps it, which re-focuses and selects the input. One number
   // instead of an `open` boolean plus a separate focus nonce.
   const [searchSeq, setSearchSeq] = useState(0)
@@ -370,7 +388,7 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
   const onGraphColMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
     const r = e.currentTarget.parentElement!.getBoundingClientRect()
-    const w = Math.min(500, Math.max(24, e.clientX - r.left - refsW - 20))
+    const w = Math.min(500, Math.max(24, e.clientX - r.left - refsFit - 20))
     setGraphColMax(w)
     localStorage.setItem('megit-graph-col-max', String(w))
   }
@@ -565,10 +583,10 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
       <div className="panes-row">
       <WorktreeStrip repo={repo} worktrees={worktrees} home={home} onOpen={onOpen} onBusy={spinWhile} onRemoved={loadWorktrees} />
       <div className="panes" style={{ '--graph-w': selection ? `${graphPct}%` : '100%' } as CSSProperties}>
-        <div className={busy ? 'graph-pane busy' : 'graph-pane'} style={{ '--refs-w': `${refsW}px`, '--graph-col-w': `${graphColW}px` } as CSSProperties}>
+        <div ref={observePane} className={busy ? 'graph-pane busy' : 'graph-pane'} style={{ '--refs-w': `${refsFit}px`, '--graph-col-w': `${graphColW}px` } as CSSProperties}>
           <GraphView repo={repo} commits={commits} status={status} remotes={remotes} tracking={tracking} onLanes={setLanes} stashes={stashes} githubUrl={githubUrl} selection={selection} onSelect={setSelection} onLoadMore={loadMore} hasMore={hasMore} onBusy={spinWhile} held={held} home={home} onOpen={openWt} search={search} />
-          <div className="col-splitter" style={{ left: refsW + 9 }} onPointerDown={onSplitDown} onPointerMove={onRefsMove} />
-          <div className="col-splitter" style={{ left: refsW + graphColW + 17 }} onPointerDown={onSplitDown} onPointerMove={onGraphColMove} />
+          <div className="col-splitter" style={{ left: refsFit + 9 }} onPointerDown={onSplitDown} onPointerMove={onRefsMove} />
+          <div className="col-splitter" style={{ left: refsFit + graphColW + 17 }} onPointerDown={onSplitDown} onPointerMove={onGraphColMove} />
           {file && selection && (() => {
             // a conflicted file gets the resolver in the same slot the diff uses —
             // the file list, the graph and the keyboard nav all keep working

@@ -184,7 +184,12 @@ const fmtDate = (unix: number) => {
 function Highlight({ text, q }: { text: string; q?: string }) {
   const parts = q ? splitMatch(text, q) : null
   if (!parts) return text
-  return <>{parts[0]}<mark className="hit">{parts[1]}</mark>{parts[2]}</>
+  // separate boxes so the match can't be ellipsized away; see .hit-pre in styles.css.
+  // dir="ltr" isolates the text from .hit-pre's rtl, which exists only to move the cut.
+  // The whitespace before the match gets its own box: inside the rtl one, bidi rule L1
+  // moves line-final spaces to the left edge, where the cut swallows them.
+  const [, pre, gap] = parts[0].match(/^(.*?)(\s*)$/s)!
+  return <><span className="hit-pre"><span dir="ltr">{pre}</span></span>{gap && <span className="hit-gap">{gap}</span>}<mark className="hit">{parts[1]}</mark><span className="hit-post">{parts[2]}</span></>
 }
 
 // memo: a selection change re-renders only the two rows whose `selected` flipped.
