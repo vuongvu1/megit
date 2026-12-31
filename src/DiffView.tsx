@@ -1,12 +1,20 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Diff2HtmlUI } from 'diff2html/lib/ui/js/diff2html-ui.js'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Diff2HtmlUI } from 'diff2html/lib/ui/js/diff2html-ui-slim.js'
 import { ColorSchemeType } from 'diff2html/lib/types'
 import 'diff2html/bundles/css/diff2html.min.css'
+import darkHl from 'highlight.js/styles/github-dark.css?raw'
+import lightHl from 'highlight.js/styles/github.css?raw'
 import { api } from './api'
 import { useTheme } from './theme'
 import { useSetting, setSetting } from './settingsStore'
 import { build, emit, gaps, parse, reveal, STEP, totalLines, type Dir, type Gap, type Model } from './diffExpand'
 import { diffMode, needsPatch } from './diffMode'
+
+// Both hljs themes target the same .hljs-* classes, so they can't be
+// static-imported together; one managed <style> holds the active one. It lives
+// here, not in theme.ts: only diffs use .hljs-*, so neither sheet ships in the
+// main bundle or costs anything before the first diff opens.
+const hlStyle = document.head.appendChild(document.createElement('style'))
 
 type DiffResp = { diff?: string; tooLarge?: boolean; size?: number }
 
@@ -141,6 +149,8 @@ export default function DiffView({ repo, hash, file, side, wipTick }: { repo: st
     }
     setModel(reveal(m, gap, dir))
   }
+
+  useLayoutEffect(() => { hlStyle.textContent = theme === 'dark' ? darkHl : lightHl }, [theme])
 
   useEffect(() => {
     // the expansion hint is consumed on every run, including the early return

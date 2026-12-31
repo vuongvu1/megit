@@ -1,4 +1,4 @@
-import { createApp, serveStatic, type Handler } from './http.ts'
+import { createApp, sameOriginOnly, serveStatic, type Handler } from './http.ts'
 import { execFile, spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile, realpath, writeFile } from 'node:fs/promises'
@@ -30,6 +30,7 @@ app.use((req, res, next) => {
   }
   next()
 })
+app.use(sameOriginOnly)
 
 // git treats a leading-dash rev as an option (`git diff --output=<file>` writes files),
 // so revs from the client are whitelisted rather than escaped
@@ -86,7 +87,13 @@ const withCaps = (c: Config) => ({ ...c, hasTerminal: hasPty(), home: homedir(),
 app.get('/api/config', (_req, res) => res.json(withCaps(loadConfig())))
 
 app.post('/api/repos', async (req, res) => {
-  const path = resolve(String(req.body.path ?? ''))
+  // checked before resolve(): resolve('') is the server's cwd, so a missing path would
+  // quietly register whatever directory megit was launched from
+  if (typeof req.body.path !== 'string' || !req.body.path.trim()) {
+    res.status(400).json({ error: 'path is required' })
+    return
+  }
+  const path = resolve(req.body.path)
   try {
     await git(path, ['rev-parse', '--git-dir'])
   } catch {

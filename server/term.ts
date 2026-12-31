@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { WebSocketServer, WebSocket } from 'ws'
 import { loadConfig } from './config.ts'
+import { isLoopbackOrigin } from './http.ts'
 
 // node-pty is an optionalDependency: it ships prebuilds for darwin and win32 only,
 // so a Linux install either compiles from source or omits the package entirely.
@@ -136,7 +137,7 @@ export function wireTerminal(server: Server) {
     // WebSockets bypass CORS and this socket is a shell: only local pages may
     // connect (no Origin header = non-browser client on this machine, allowed)
     const origin = req.headers.origin
-    if (origin && !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) { socket.destroy(); return }
+    if (origin && !isLoopbackOrigin(origin)) { socket.destroy(); return }
     const repo = url.searchParams.get('repo') ?? ''
     if (!loadConfig().repos.includes(repo) || !existsSync(repo)) { socket.destroy(); return }
     const key = termKey(repo, url.searchParams.get('pane'))

@@ -3,13 +3,14 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { connect, type AddressInfo } from 'node:net'
-import { createApp, serveStatic } from './http.ts'
+import { createApp, isLoopbackOrigin, sameOriginOnly, serveStatic } from './http.ts'
 
 const dist = mkdtempSync(join(tmpdir(), 'megit-http-'))
 writeFileSync(join(dist, 'index.html'), '<!doctype html><title>spa</title>')
 writeFileSync(join(dist, 'app.js'), 'console.log(1)')
 
 const app = createApp()
+app.use(sameOriginOnly)
 app.use((req, res, next) => {
   if (req.headers['x-block']) {
     res.status(403).json({ error: 'blocked' })
@@ -69,6 +70,54 @@ describe('routing', () => {
 
   it('honours a status carried on the error', async () => {
     expect((await fetch(`${base}/api/reject`)).status).toBe(409)
+  })
+})
+
+describe('isLoopbackOrigin', () => {
+  it('accepts loopback origins on any port and scheme', () => {
+    for (const o of ['http://localhost:3411', 'http://127.0.0.1:4000', 'https://127.0.0.1', 'http://[::1]:4000'])
+      expect(isLoopbackOrigin(o), o).toBe(true)
+  })
+
+  it('refuses look-alike hosts, opaque origins and other schemes', () => {
+    for (const o of ['http://127.0.0.1.evil.example', 'http://localhost.evil.example:3411', 'https://evil.example', 'null', 'file://', ''])
+      expect(isLoopbackOrigin(o), o).toBe(false)
+  })
+})
+
+describe('sameOriginOnly', () => {
+  // A cross-site page can't read our responses, but a form or a text/plain fetch is a
+  // CORS "simple" request: the browser sends it without a preflight, Host is
+  // 127.0.0.1 so the Host pin passes, and the route's side effect happens anyway.
+  const send = (method: string, origin?: string, contentType = 'application/json') =>
+    fetch(`${base}/api/echo`, {
+      method,
+      headers: { 'content-type': contentType, ...(origin ? { origin } : {}) },
+      ...(method === 'GET' ? {} : { body: '{}' }),
+    }).then(r => r.status)
+
+  it('refuses a write from another origin, whatever the content type', async () => {
+    expect(await send('POST', 'https://evil.example')).toBe(403)
+    expect(await send('POST', 'https://evil.example', 'text/plain')).toBe(403)
+    expect(await send('PUT', 'https://evil.example')).toBe(403)
+    expect(await send('DELETE', 'https://evil.example')).toBe(403)
+  })
+
+  it('refuses a write from an opaque origin (sandboxed frame, file://)', async () => {
+    expect(await send('POST', 'null')).toBe(403)
+  })
+
+  it('lets the UI write: its own origin, or the Vite dev server proxying to us', async () => {
+    expect(await send('POST', 'http://127.0.0.1:3411')).toBe(200)
+    expect(await send('POST', 'http://localhost:4000')).toBe(200)
+  })
+
+  it('lets a local non-browser client write: no Origin header at all', async () => {
+    expect(await send('POST')).toBe(200)
+  })
+
+  it('leaves reads alone: a cross-origin page cannot see the response', async () => {
+    expect(await send('GET', 'https://evil.example')).toBe(200)
   })
 })
 
