@@ -218,8 +218,9 @@ button:hover { background: var(--border); }
 .empty { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--fg-faint); }
 .error { color: var(--danger); padding: 8px; white-space: pre-wrap; }
 
-/* Above the .modal-backdrop (z-index 10) — a checkout started from a dialog can fail. */
-.toasts { position: fixed; bottom: 12px; right: 12px; z-index: 20; display: flex; flex-direction: column; gap: 6px; max-width: 380px; }
+/* A manual popover (Toast.tsx), so it sits above a modal <dialog>; inset/margin/border/
+   padding/background/overflow undo the UA [popover] box. */
+.toasts { position: fixed; inset: auto 12px 12px auto; margin: 0; border: 0; padding: 0; background: none; overflow: visible; display: flex; flex-direction: column; gap: 6px; max-width: 380px; }
 .toast { padding: 8px 10px; border-radius: 6px; background: var(--bg-panel); border: 1px solid var(--danger); border-left-width: 3px; color: var(--fg); white-space: pre-wrap; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.3); animation: appear .15s ease-out; }
 .toast.info { border-color: var(--accent); }
 .toast button { margin-left: 10px; }
@@ -255,23 +256,24 @@ button:hover { background: var(--border); }
 .tab-cog { flex-shrink: 0; display: inline-flex; align-items: center; margin: 0 4px 6px auto; padding: 3px; border: none; background: none; color: var(--fg-faint); align-self: center; }
 .tab-cog:hover { background: none; color: var(--fg); }
 
-.modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; z-index: 10; }
-
 /* The dialog shell (Dialog.tsx) Settings and Add project share. Fixed size, so it
-   doesn't jump between sections: only the panes inside scroll. Both caps are percentages of the fixed backdrop, so a
-   small window or a high text size shrinks the dialog instead of clipping it.
-   Percentages of the fixed, inset-0 backdrop rather than vh: viewport units are
+   doesn't jump between sections: only the panes inside scroll. Both caps are percentages
+   of the viewport the modal is fixed to, so a small window or a high text size shrinks
+   the dialog instead of clipping it. Percentages rather than vh: viewport units are
    computed before :root's zoom is applied and then scaled by it, so 90vh would
-   overflow the screen at zoom 1.6. The backdrop is the right size at any zoom. */
+   overflow the screen at zoom 1.6. padding/color undo the UA <dialog> defaults. */
 .dialog {
   --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px;
   --t1: 13px; --t2: 14px; --t3: 15px; --t4: 18px;
   width: 760px; max-width: 92%; height: 548px; max-height: 90%;
+  padding: 0; color: var(--fg);
   display: flex; flex-direction: column; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 8px;
   overflow: hidden; container-type: inline-size;
   font-size: var(--t3); line-height: 20px; color-scheme: dark;
 }
 :root[data-theme="light"] .dialog { color-scheme: light; }
+.dialog::backdrop { background: rgba(0,0,0,.5); }
+.dialog:focus { outline: none; }
 .dialog :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .dialog :is(h1, h2) { margin: 0; font-size: var(--t4); line-height: 24px; font-weight: 700; }
 
@@ -521,6 +523,9 @@ button:hover { background: var(--border); }
 
 .graph-pane { position: relative; width: var(--graph-w, 55%); flex-shrink: 0; display: flex; flex-direction: column; min-width: 0; }
 .graphview { flex: 1; overflow: auto; padding-bottom: 8px; }
+/* keyboard focus shows on the selected row, the list's active descendant */
+.graphview:focus { outline: none; }
+.graphview:focus-visible .row.selected { outline: 2px solid var(--accent); outline-offset: -2px; }
 /* mutation in flight (checkout, stash, reset…): the two columns that the mutation
    actually rewrites — ref chips and lanes — are stale until the refetch lands, so
    they blur and go inert; commit messages stay readable and selectable. filter only,
@@ -635,12 +640,12 @@ mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
 /* context menu: popover default styling is a centered inset:0 box — reset to cursor-anchored */
 .ctx-menu { position: fixed; inset: auto; margin: 0; padding: 4px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-panel); box-shadow: 0 6px 20px rgba(0, 0, 0, .35); min-width: 150px; }
 .ctx-item { display: block; width: 100%; padding: 5px 10px; border: 0; border-radius: 4px; background: none; color: var(--fg); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
-.ctx-item:hover { background: var(--bg-hover); }
+.ctx-item:hover, .ctx-item:focus-visible { background: var(--bg-hover); outline: none; }
 /* group divider: drawn above the first item of a group, not as its own node */
 .ctx-item.sep { margin-top: 5px; padding-top: 9px; border-top: 1px solid var(--border); border-radius: 0 0 4px 4px; }
 .ctx-tag { margin-left: 8px; padding: 0 5px; border-radius: 3px; background: color-mix(in srgb, var(--added) 18%, transparent); color: var(--added); font-size: 11px; line-height: 16px; vertical-align: 1px; }
 .ctx-item.danger { color: var(--danger); }
-.ctx-item.danger:hover { background: var(--danger); color: #fff; }
+.ctx-item.danger:is(:hover, :focus-visible) { background: var(--danger); color: #fff; }
 
 .panel { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
@@ -696,7 +701,8 @@ mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
 .person-when { color: var(--fg-dim); font-size: 12px; }
 .face { width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0; object-fit: cover; }
 .face-fallback { display: inline-flex; align-items: center; justify-content: center; background: var(--bg-hover); color: var(--fg-dim); font-size: 11px; }
-.commit-hash { position: absolute; top: 10px; right: 12px; color: var(--fg-faint); font-family: var(--font-stack); font-size: 12px; }
+.commit-hash { position: absolute; top: 10px; right: 12px; padding: 0; border: 0; background: none; color: var(--fg-faint); font-family: var(--font-stack); font-size: 12px; }
+.commit-hash:hover { color: var(--fg); background: none; }
 
 .files-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .files-counts { display: flex; gap: 10px; color: var(--fg-dim); font-size: 12px; white-space: nowrap; overflow: hidden; }

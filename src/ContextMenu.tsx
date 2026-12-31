@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 
 // `tag` is a short pill after the label (e.g. "safe")
 export type MenuItem = { label: string; danger?: boolean; sep?: boolean; tag?: string; onClick: () => void }
@@ -24,6 +24,16 @@ export default function ContextMenu({ x, y, items, onClose }: {
     if (x + width > innerWidth) el.style.left = `${Math.max(4, innerWidth - width - 4)}px`
     if (y + height > innerHeight) el.style.top = `${Math.max(4, innerHeight - height - 4)}px`
   }, [x, y])
+  // Focus moves in on open and back to the opener on close, but only if it is still
+  // here: a click elsewhere has already put focus where the user wants it. A layout
+  // effect, so the cleanup runs while the menu is still in the DOM to ask.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const opener = document.activeElement as HTMLElement | null
+    el.querySelector('button')?.focus()
+    return () => { if (el.contains(document.activeElement)) opener?.focus() }
+  }, [])
   useEffect(() => {
     // mousedown covers right-clicks too (they never produce a click event); a
     // right-click on another row closes this menu, then that row reopens it
@@ -41,11 +51,29 @@ export default function ContextMenu({ x, y, items, onClose }: {
       window.removeEventListener('scroll', close, true)
     }
   }, [onClose])
+  // Every key stops here: the menu sits inside .graphview in the DOM, whose window
+  // listener would otherwise move the row selection on ↑/↓, and RepoView's would run
+  // its shortcuts. Which is also why Esc is handled here, not just by `key` above.
+  const onKeyDown = (e: ReactKeyboardEvent) => {
+    e.stopPropagation()
+    const items = [...(ref.current?.querySelectorAll('button') ?? [])]
+    const i = items.indexOf(document.activeElement as HTMLButtonElement)
+    const to = (n: number) => { e.preventDefault(); items[(n + items.length) % items.length]?.focus() }
+    switch (e.key) {
+      case 'ArrowDown': return to(i + 1)
+      case 'ArrowUp': return to(i < 0 ? -1 : i - 1)
+      case 'Home': return to(0)
+      case 'End': return to(-1)
+      case 'Escape': case 'Tab': e.preventDefault(); return onClose()
+    }
+  }
   return (
-    <div ref={ref} popover="manual" className="ctx-menu" style={{ left: x, top: y }}>
+    <div ref={ref} popover="manual" className="ctx-menu" role="menu" style={{ left: x, top: y }} onKeyDown={onKeyDown}>
       {items.map(it => (
         <button
           key={it.label}
+          role="menuitem"
+          tabIndex={-1}
           className={`ctx-item${it.danger ? ' danger' : ''}${it.sep ? ' sep' : ''}`}
           onClick={() => { onClose(); it.onClick() }}
         >
