@@ -555,7 +555,9 @@ button:hover { background: var(--border); }
 .diff-overlay { position: absolute; inset: 0; z-index: 2; background: var(--bg-panel); display: flex; flex-direction: column; }
 .diff-overlay-head { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
 .diff-overlay-head .file-path { flex: 1; }
-.diff-close { border: none; background: none; padding: 0 4px; font-size: 14px; }
+/* 26px target (WCAG 2.5.8 asks 24); the negative margins keep the header bar its old height */
+.diff-close { display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; margin: -2px -4px -2px 0; padding: 0; border: none; border-radius: 6px; background: none; color: var(--fg-dim); }
+.diff-close:hover { background: var(--bg-hover); color: var(--fg); }
 /* floating pill over the graph, centred like the GitKraken reference. z-index 3 keeps
    it above .diff-overlay (2) so ⌘F still works with a diff open. */
 /* Anchored to the start of the subject column, not centered: .graph-pane shrinks when the

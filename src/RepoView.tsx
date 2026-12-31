@@ -597,7 +597,12 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
                   {conflicted
                     ? <span className="diff-side conflict">conflicted</span>
                     : file.side && <span className="diff-side">{file.side === 'staged' ? 'staged' : 'unstaged'}</span>}
-                  <button className="diff-close" onClick={() => setFile(null)} title="Close diff">✕</button>
+                  {/* icon-only, so the aria-label names it; same X as the dialogs' close */}
+                  <button className="diff-close" onClick={() => setFile(null)} title="Close diff" aria-label="Close diff">
+                    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" aria-hidden="true">
+                      <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" />
+                    </svg>
+                  </button>
                 </div>
                 <Suspense fallback={<div className="diffview empty">Loading…</div>}>
                   {conflicted
