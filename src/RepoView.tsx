@@ -320,6 +320,9 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
   // Listed in shortcuts.ts for the Settings dialog — change one, change both.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // a layer above already consumed it: the commit-message editor's Esc, an open
+      // context menu's Esc, the terminal's own keys
+      if (e.defaultPrevented) return
       // TEXTAREA as well as INPUT: the commit-message editor is a textarea, and
       // typing "r" in it must not trigger a refresh
       const tag = (e.target as HTMLElement).tagName
@@ -333,12 +336,16 @@ export default function RepoView({ repo, home, linked, onOpen, onRemove, hasTerm
         openSearch()
       }
       // on the window, not the input: Esc has to close the bar even after focus moved
-      // to a row or the commit panel
-      if (e.key === 'Escape' && searchSeq > 0) closeSearch()
+      // to a row or the commit panel. One layer per press, topmost first: the diff
+      // overlay sits over the graph, the search bar under it.
+      if (e.key === 'Escape') {
+        if (file) setFile(null)
+        else if (searchSeq > 0) closeSearch()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [refresh, toggleTerm, searchSeq, openSearch, closeSearch])
+  }, [refresh, toggleTerm, searchSeq, openSearch, closeSearch, file])
 
   // pointer capture keeps drag events on the splitter — no window listeners to clean up
   const onSplitDown = (e: ReactPointerEvent<HTMLDivElement>) => {
