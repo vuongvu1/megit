@@ -10,6 +10,10 @@ bundled UI and may change in any release.
 
 ## [Unreleased]
 
+### Fixed
+
+- Unticking *Amend last commit* removes the message it copied in, unless you edited it, so it can't slip into the next commit.
+
 ## [1.5.0] - 2026-12-31
 
 ### Added
