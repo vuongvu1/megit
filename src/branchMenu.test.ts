@@ -79,6 +79,22 @@ describe('branchMenu', () => {
   })
 })
 
+describe('branchMenu ancestry', () => {
+  it('drops merge and rebase for a branch already merged into HEAD', () => {
+    const items = labels(chip({}), ctx({ merged: true }))
+    expect(items.some(l => l.startsWith('Merge') || l.startsWith('Rebase'))).toBe(false)
+    expect(items).toContain('Checkout')
+  })
+
+  it('offers them for an unmerged branch, and when unknown', () => {
+    for (const merged of [false, undefined]) {
+      const items = labels(chip({}), ctx({ merged }))
+      expect(items).toContain('Merge feature into main')
+      expect(items).toContain('Rebase main onto feature')
+    }
+  })
+})
+
 describe('conflictPrompt', () => {
   it('names every conflicted file for a merge', () => {
     const m = conflictPrompt('merge', 'origin/main', ['package.json', 'pnpm-lock.yaml'])

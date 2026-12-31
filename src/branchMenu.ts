@@ -19,13 +19,14 @@ export type BranchCtx = {
   current: string | null // checked-out branch, null when detached
   hasRemote: boolean
   canLink: boolean // repo has a GitHub origin
+  merged?: boolean // chip's tip is reachable from HEAD; undefined = unknown
   run: (action: BranchAction) => void
 }
 
 // Which actions a chip offers. Pure and separate from GraphView so the rules that
 // matter — no Delete on the checked-out branch, no Rename on a remote-only chip —
 // are asserted in tests instead of clicked through in a browser.
-export function branchMenu(chip: RefChip, { current, hasRemote, canLink, run }: BranchCtx): MenuItem[] {
+export function branchMenu(chip: RefChip, { current, hasRemote, canLink, merged, run }: BranchCtx): MenuItem[] {
   const items: MenuItem[] = []
   const add = (label: string, action: BranchAction, extra?: Partial<MenuItem>) =>
     items.push({ label, onClick: () => run(action), ...extra })
@@ -47,7 +48,8 @@ export function branchMenu(chip: RefChip, { current, hasRemote, canLink, run }: 
     }
   } else {
     add('Checkout', 'checkout')
-    if (current) {
+    // already in HEAD: merging says "Already up to date", rebasing "is up to date"
+    if (current && !merged) {
       // remote chips too: a remote-tracking ref is exactly what you merge or rebase
       // onto once the local branch has diverged from it
       const ref = chipRef(chip)

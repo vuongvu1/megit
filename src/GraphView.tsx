@@ -3,7 +3,7 @@ import type { Commit, StashEntry, StatusEntry, Tracking } from '../server/parse.
 import { api, jsonInit } from './api'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { branchMenu, chipRef, conflictPrompt, type RefChip } from './branchMenu'
-import { commitMenu } from './commitMenu'
+import { commitMenu, headAncestors } from './commitMenu'
 import { layout, stashSlot, activeTrail, type LaneRow, type TrailRow } from './lanes'
 import { rowOrder, sameRow, step } from './rowNav'
 import type { Selection } from './RepoView'
@@ -349,6 +349,11 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
   const headIdx = useMemo(() => commits.findIndex(c => c.refs.some(r => r === 'HEAD' || r.startsWith('HEAD -> '))), [commits])
   const headHash = headIdx >= 0 ? commits[headIdx].hash : undefined
   const headBranch = (headIdx >= 0 && commits[headIdx].refs.find(r => r.startsWith('HEAD -> '))?.slice(8)) || null
+  // built lazily, on the first menu opened after commits change: no cost per render
+  const ancestors = useMemo(() => {
+    let set: Set<string> | null | undefined
+    return () => (set === undefined ? (set = headAncestors(commits, headIdx)) : set)
+  }, [commits, headIdx])
   const showWip = status.length > 0
   // items are built at open time, so the menu itself stays generic — commit and
   // branch menus are a different array through the same openMenu
@@ -430,6 +435,7 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
     isHead: hash === headHash,
     current: headBranch,
     canLink: !!githubUrl,
+    inHead: ancestors()?.has(hash),
     run: action => {
       const short = hash.slice(0, 7)
       switch (action) {
@@ -460,6 +466,7 @@ function GraphView({ repo, commits, status, remotes, tracking, onLanes, stashes,
     current: headBranch,
     hasRemote: remotes.length > 0,
     canLink: !!githubUrl,
+    merged: ancestors()?.has(hash),
     run: action => {
       switch (action) {
         case 'checkout': return checkout(chip.name, !chip.local)
