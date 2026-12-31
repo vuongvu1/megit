@@ -577,6 +577,16 @@ button:hover { background: var(--border); }
 .sb-scope button[aria-pressed="true"] { background: var(--bg-selected); font-weight: 700; }
 /* match highlight in the subject; own colours so it reads on plain, hover and selected rows */
 mark.hit { background: var(--mark); color: var(--mark-fg); border-radius: 2px; }
+/* A match must stay visible in a subject too long for its column. The match never
+   shrinks. The text after it gives way first (shrink 1000 against 1). After that, the
+   text before it is cut from its *start*: the rtl direction moves the overflow and its
+   ellipsis to the left. pre keeps the spaces around the match, which would otherwise
+   collapse at the edge of each box. */
+.subject:has(> mark.hit) { display: flex; }
+.subject > mark.hit, .hit-gap { flex-shrink: 0; white-space: pre; }
+.hit-pre, .hit-post { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
+.hit-pre { flex: 0 1 auto; direction: rtl; }
+.hit-post { flex: 0 1000 auto; }
 .match-why { flex-shrink: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; padding: 0 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 12px; line-height: 18px; color: var(--fg-dim); }
 .splitter { width: 5px; flex-shrink: 0; cursor: col-resize; background: var(--border); background-clip: padding-box; border: 2px solid transparent; touch-action: none; }
 .splitter:hover, .splitter:active { background-color: var(--accent); }
