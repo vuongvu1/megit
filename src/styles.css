@@ -510,16 +510,22 @@ button:hover { background: var(--border); }
 .wt-toggle:hover { background: var(--bg-hover); color: var(--fg); }
 .wt-strip.collapsed .wt-toggle { flex-direction: column; gap: 4px; padding: 4px 2px; }
 .wt-total { padding: 0 5px; border-radius: 8px; background: var(--border); font-size: var(--t1); color: var(--fg); }
-.wt-item { display: flex; align-items: center; gap: 4px; padding-right: 4px; border-radius: 4px; }
+.wt-item { position: relative; display: flex; align-items: center; padding-right: 4px; border-radius: 4px; }
 .wt-item:hover { background: var(--bg-hover); }
 .wt-item:has(.current) { background: var(--bg-selected); }
-.wt-item .row-action { visibility: hidden; }
+/* The delete button floats over the row's right end and shows on hover, instead of
+   holding a column of its own that every name would lose */
+.wt-item .row-action { position: absolute; right: 4px; top: 50%; translate: 0 -50%; visibility: hidden; }
 .wt-item:hover .row-action, .wt-item .row-action:focus-visible { visibility: visible; }
-.wt-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 3px 8px; border: none; background: none; color: var(--fg); text-align: left; font: inherit; }
+/* …and the row's text makes way for it, so a long name re-truncates instead of
+   running under the button, and its count stays in view */
+.wt-item:has(.row-action):hover .wt-row, .wt-item:has(.row-action:focus-visible) .wt-row { padding-right: 31px; }
+.wt-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 3px 8px; border: none; background: none; color: var(--fg); text-align: left; font: inherit; }
 .wt-row:hover { background: none; }
 .wt-row.current { font-weight: 600; cursor: default; }
-.wt-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wt-count { flex-shrink: 0; padding: 0 6px; border-radius: 8px; background: var(--border); color: var(--fg-dim); font-size: var(--t1); }
+/* name (count): the name truncates, the count after it never does */
+.wt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wt-count { flex-shrink: 0; color: var(--fg-dim); font-weight: 400; }
 
 .graph-pane { position: relative; width: var(--graph-w, 55%); flex-shrink: 0; display: flex; flex-direction: column; min-width: 0; }
 .graphview { flex: 1; overflow: auto; padding-bottom: 8px; }

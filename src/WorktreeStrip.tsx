@@ -84,7 +84,7 @@ export default function WorktreeStrip({ repo, worktrees, home, onOpen, onBusy, o
               onClick={() => onOpen(w.path)}
             >
               <span className="wt-name">{w.branch ?? `detached @ ${w.head.slice(0, 7)}`}</span>
-              {w.changed > 0 && <span className="wt-count">{w.changed}</span>}
+              {w.changed > 0 && <span className="wt-count" title={`${w.changed} changed file${w.changed > 1 ? 's' : ''}`}>({w.changed})</span>}
             </button>
             {/* [0] is the main worktree, which git can't remove; the current one is the tab you're in */}
             {i > 0 && !w.current && (
