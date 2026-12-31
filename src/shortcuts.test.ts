@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { SHORTCUTS, GROUPS, renderKeys } from './shortcuts'
+import { SHORTCUTS, GROUPS, renderKeys, typingIn } from './shortcuts'
 
 describe('renderKeys', () => {
   it('splits a combination into its keys, with mac glyphs', () => {
@@ -44,5 +44,17 @@ describe('SHORTCUTS', () => {
     for (const k of ['↑ ↓', 'Home End', 'Mod+Shift+0', 'r', 'Mod+F', 'Enter', 'Shift+Enter', 'Mod+J', 'Meta+K', 'Meta+D', 'Mod+Enter', 'Escape']) {
       expect(keys).toContain(k)
     }
+  })
+})
+
+describe('typingIn', () => {
+  it('is true where a bare key is text', () => {
+    for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) expect(typingIn({ tagName } as never)).toBe(true)
+    expect(typingIn({ tagName: 'DIV', isContentEditable: true } as never)).toBe(true)
+  })
+
+  it('is false on the page, a button or the graph', () => {
+    for (const tagName of ['BODY', 'BUTTON', 'DIV']) expect(typingIn({ tagName, isContentEditable: false } as never)).toBe(false)
+    expect(typingIn(null)).toBe(false)
   })
 })
