@@ -10,6 +10,59 @@ bundled UI and may change in any release.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-31
+
+### Added
+
+- **Keyboard access to the graph**: Tab reaches the commit list, ↑/↓ announce rows to screen
+  readers, and Shift+F10 or the Menu key opens the selected row's menu.
+- **Context menus work from the keyboard**: ↑/↓/Home/End move between items, Enter runs one,
+  Esc or Tab closes the menu and puts focus back.
+- **Copy feedback**: the commit hash in the commit panel is now a button, and every copy action
+  shows a "Copied" toast.
+
+### Changed
+
+- **Naming prompts are in-app dialogs**: new branch, tag, rename, upstream and stash messages
+  no longer use the browser's `prompt()`. They follow the theme, and a name git would refuse
+  (a space, `..`, a trailing `.lock`…) is flagged as you type instead of failing afterwards.
+- Settings and Add project are native modal dialogs, so the page behind them is inert to
+  screen readers and the mouse too, not just to Tab.
+- **Diff view loads 3× less code**: 335 kB instead of 1 MB, by highlighting 51 common languages
+  instead of all ~190. Other file types show as plain text.
+- **Selecting a commit stays fast deep in history**: only the rows that change re-render, so a
+  click with 2,000 commits loaded takes 11 ms instead of 82 ms. A new commit or a push no
+  longer re-renders the graph twice: 189 ms instead of 496 ms with 5,100 commits loaded.
+- **Faster reloads**: the hashed files under `/assets/` are cached for good, so a reload no
+  longer asks the server about each one.
+- **Fewer avatar lookups**: an author with no Gravatar is remembered for a week, instead of
+  costing a request and a console 404 on every reload.
+
+### Fixed
+
+- **Shortcuts no longer reach past an open dialog**: `r` (refresh + fetch), the arrow keys, ⌘F
+  and ⌘J did nothing visible in Settings but acted on the page behind it.
+- **Esc closes one thing at a time**: in a dialog, context menu or the commit-message editor it no
+  longer closes the search bar too. Esc now closes the diff overlay, then search.
+- **Commit messages stay readable in narrow windows**: with the detail panel open in a small
+  window the message column shrank to nothing. The branch-label column now gives way first.
+- **Search matches stay visible in long messages**: a match past the column's edge was hidden
+  behind the "…". The text around the match is trimmed instead.
+- **Menus stop offering git actions that can't do anything**: no Cherry-pick on a commit already
+  in the current branch, no Revert on one that isn't, and no Merge or Rebase for a branch already
+  merged.
+- **Worktree change counts follow the name**, as `name (3)`, instead of sitting in a column the
+  delete button pushed out of line. The delete button now floats over the row on hover, so it
+  no longer takes room from every name.
+- **Bigger close button on the diff**: 26 px instead of 16 px, the same X as the dialogs, and
+  named "Close diff" for screen readers.
+
+### Security
+
+- **Cross-site writes refused**: a web page could POST a form to the local API (no CORS
+  preflight). That was enough to register megit's launch directory as a repo. Writes from a
+  non-loopback `Origin` now get 403, and `POST /api/repos` without a path gets 400.
+
 ## [1.4.0] - 2026-12-31
 
 ### Added
@@ -431,7 +484,8 @@ First public release.
 - Windows (arm64, x64): builds and runs, but untested on real hardware — recursive `fs.watch` crashes the test worker there, so auto-refresh is not covered by CI
 - Linux: everything except the terminal — node-pty is an optionalDependency with no Linux prebuild, and the terminal button is hidden when it is unavailable
 
-[Unreleased]: https://github.com/vuongvu1/megit/compare/v1.4.0...HEAD
+[Unreleased]: https://github.com/vuongvu1/megit/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/vuongvu1/megit/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/vuongvu1/megit/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/vuongvu1/megit/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/vuongvu1/megit/compare/v1.1.0...v1.2.0
